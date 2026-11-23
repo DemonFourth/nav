@@ -994,9 +994,23 @@
 
             <!-- Clicks (本机使用统计) -->
             <div v-show="activeTab === 'clicks'" class="tab-panel">
-              <div class="panel-header">
-                <h2 class="panel-title">点击统计</h2>
-                <p class="panel-desc">本机记录，不上传云端；换设备或清除站点数据会丢失</p>
+              <div class="panel-header panel-header-row">
+                <div class="panel-header-text">
+                  <h2 class="panel-title">点击统计</h2>
+                  <p class="panel-desc">本机记录，不上传云端；换设备或清除站点数据会丢失</p>
+                </div>
+                <div class="click-usage-inline">
+                  <span class="click-usage-size">当前占用 {{ clickStatsSizeText }}</span>
+                  <span class="click-usage-sep">·</span>
+                  <button
+                    type="button"
+                    class="click-clear-btn"
+                    v-tooltip="'清空后今日 / 本周 / 总计全部归零，无法恢复；书签本身不受影响'"
+                    @click="clearClickStatsNow"
+                  >
+                    清空记录
+                  </button>
+                </div>
               </div>
 
               <div class="trend-stats-row">
@@ -1105,17 +1119,6 @@
                 <p v-else class="click-empty">
                   {{ clickListQuery ? '没有匹配的书签' : '还没有点击记录：在主页打开任意书签卡片后开始累计。' }}
                 </p>
-              </div>
-
-              <div class="click-section click-section-danger">
-                <div class="click-section-head">
-                  <h3>清空</h3>
-                  <span>当前占用 {{ clickStatsSizeText }}</span>
-                </div>
-                <p class="click-danger-note">
-                  清空后所有书签的今日 / 本周 / 总计全部归零，无法恢复；书签本身不受影响。
-                </p>
-                <button class="click-danger-btn" @click="clearClickStatsNow">清空点击记录</button>
               </div>
             </div>
 
@@ -2966,6 +2969,46 @@ watch(() => props.show, async (newVal) => {
   margin-bottom: 4px;
 }
 .panel-desc { font-size: 0.8rem; color: var(--text-secondary); font-weight: 400; }
+
+/* 点击 tab 专用的标题行：右侧挂「占用 + 清空」，避免底部整块危险区域占版面 */
+.panel-header-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.panel-header-row .panel-header-text { min-width: 0; }
+.click-usage-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  padding-top: 2px;
+}
+.click-usage-size,
+.click-usage-sep {
+  font-size: 0.7rem;
+  color: var(--text-tertiary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.click-clear-btn {
+  padding: 4px 8px;
+  border-radius: 7px;
+  border: 1px solid color-mix(in srgb, var(--error, #dc2626) 35%, transparent);
+  background: transparent;
+  color: var(--error, #dc2626);
+  font-size: 0.75rem;
+  line-height: 1.2;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.click-clear-btn:hover {
+  background: color-mix(in srgb, var(--error, #dc2626) 10%, transparent);
+  border-color: color-mix(in srgb, var(--error, #dc2626) 55%, transparent);
+}
 
 /* ===== Grid ===== */
 .settings-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
@@ -4967,27 +5010,6 @@ textarea.setting-input {
   font-size: 0.75rem;
   color: var(--text-tertiary);
   text-align: center;
-}
-.click-section-danger .click-section-head h3 {
-  color: var(--error, #dc2626);
-}
-.click-danger-note {
-  margin: 0 0 10px;
-  font-size: 0.72rem;
-  line-height: 1.5;
-  color: var(--text-secondary);
-}
-.click-danger-btn {
-  padding: 7px 14px;
-  border-radius: 8px;
-  border: 1px solid color-mix(in srgb, var(--error, #dc2626) 45%, transparent);
-  background: color-mix(in srgb, var(--error, #dc2626) 8%, transparent);
-  color: var(--error, #dc2626);
-  font-size: 0.78rem;
-  cursor: pointer;
-}
-.click-danger-btn:hover {
-  background: color-mix(in srgb, var(--error, #dc2626) 16%, transparent);
 }
 .trend-chart-wrap {
   background: var(--card-bg);
