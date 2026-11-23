@@ -579,12 +579,12 @@
 
             <!-- Bookmark Tab -->
             <div v-if="activeTab === 'bookmark'" class="tab-panel bookmark-tab">
-              <div class="bookmark-header">
-                <div class="bookmark-header-left">
-                  <h2 class="bookmark-title">书签管理</h2>
-                  <span class="bookmark-count">共 {{ bookmarks.length }} 个书签</span>
+              <div class="panel-header panel-header-row bookmark-panel-header">
+                <div class="panel-header-text">
+                  <h2 class="panel-title">书签管理</h2>
+                  <p class="panel-desc">共 {{ bookmarks.length }} 个书签</p>
                 </div>
-                <div class="bookmark-header-right">
+                <div class="bookmark-header-actions">
                   <select
                     v-model="bookmarkSort"
                     class="bookmark-sort-select"
@@ -4233,40 +4233,23 @@ textarea.setting-input {
   height: 100%;
   min-height: 0;
 }
-.bookmark-header {
+.bookmark-panel-header {
+  /* 顶部/左右留白由 .settings-content 的 28px 20px 提供；
+     右侧 40px 由 .panel-header-row 让出关闭按钮位置；
+     底部间距沿用 .panel-header 的 28px，与其它 tab 的标题→内容间距一致 */
+  margin-bottom: 28px;
+}
+.bookmark-header-actions {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 1rem 1.25rem;
-  border-bottom: 1px solid var(--card-border);
-}
-.bookmark-header-left {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-}
-.bookmark-header .btn-primary-sm {
-  padding: 4px 8px;
-  font-size: 0.75rem;
-  white-space: nowrap;
-  flex-shrink: 0;
-  flex: none;
-}
-.bookmark-title {
-  font-size: 1rem;
-  font-weight: 600;
-  color: var(--text-primary);
-  margin: 0;
-}
-.bookmark-count {
-  font-size: 0.75rem;
-  color: var(--text-secondary);
+  gap: 10px;
+  flex-wrap: wrap;
 }
 .bookmark-toolbar {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 0.75rem 1.25rem;
+  padding: 0.75rem 0;
   border-bottom: 1px solid var(--card-border);
 }
 .bookmark-toolbar.elevated {
@@ -4465,7 +4448,7 @@ textarea.setting-input {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 14px 6px 14px;
+  padding: 10px 0 6px;
   position: sticky;
   top: 0;
   z-index: 1;
@@ -4503,7 +4486,7 @@ textarea.setting-input {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 10px 14px;
+  padding: 10px 0;
   border-bottom: 1px solid var(--row-divider);
   transition: background 0.15s;
 }
@@ -4596,12 +4579,6 @@ textarea.setting-input {
 .bookmark-usage.is-empty {
   color: var(--text-tertiary);
 }
-.bookmark-header-right {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
 .bookmark-sort-select {
   height: 32px;
   padding: 0 8px;
@@ -4663,7 +4640,7 @@ textarea.setting-input {
   display: flex;
   align-items: center;
   gap: 16px;
-  padding: 0.75rem 1.25rem;
+  padding: 0.75rem 0;
   border-top: 1px solid var(--card-border);
   background: var(--card-bg);
 }
@@ -5232,8 +5209,7 @@ textarea.setting-input {
   align-items: center;
   gap: 12px;
   flex-wrap: wrap;
-  padding: 10px 14px;
-  border-bottom: 1px solid var(--border);
+  padding: 0 0 14px;
 }
 
 .link-health-stat {
@@ -5261,7 +5237,7 @@ textarea.setting-input {
 }
 
 .link-health-error {
-  padding: 6px 14px;
+  padding: 6px 0;
   border-bottom: 1px solid var(--border);
   font-size: 12px;
   color: var(--error);
