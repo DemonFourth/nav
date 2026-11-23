@@ -2960,27 +2960,38 @@ watch(() => props.show, async (newVal) => {
   to { opacity: 1; transform: translateY(0); }
 }
 
-.panel-header { margin-bottom: 28px; }
+/* 标题与副标题同行（基线对齐），副标题字号小于标题。
+   这样标题区只占一行，不再在标题下方白留一行高度。 */
+.panel-header {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-bottom: 28px;
+}
 .panel-title {
   font-size: 1.15rem;
   font-weight: 700;
   color: var(--text-primary);
   letter-spacing: -0.02em;
-  margin-bottom: 4px;
 }
 .panel-desc { font-size: 0.8rem; color: var(--text-secondary); font-weight: 400; }
 
-/* 点击 tab 专用的标题行：右侧挂「占用 + 清空」，避免底部整块危险区域占版面 */
+/* 右侧挂操作区的标题行：左「标题 + 副标题」，右按钮组 */
 .panel-header-row {
-  display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
-  flex-wrap: wrap;
   /* 让出设置弹窗右上角的关闭按钮（16px 边距 + 30px 宽 + 间隔），否则右侧那组会被 X 压住 */
   padding-right: 40px;
 }
-.panel-header-row .panel-header-text { min-width: 0; }
+.panel-header-row .panel-header-text {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  min-width: 0;
+}
 .click-usage-inline {
   display: inline-flex;
   align-items: center;
@@ -4234,10 +4245,9 @@ textarea.setting-input {
   min-height: 0;
 }
 .bookmark-panel-header {
-  /* 顶部/左右留白由 .settings-content 的 28px 20px 提供；
-     右侧 40px 由 .panel-header-row 让出关闭按钮位置；
-     底部间距沿用 .panel-header 的 28px，与其它 tab 的标题→内容间距一致 */
-  margin-bottom: 28px;
+  /* 标题与副标题已并成一行；下面紧跟的是死链统计这种「元信息」行，
+     不是卡片内容，所以间距收窄到 16px，避免标题与统计之间留一条空带 */
+  margin-bottom: 16px;
 }
 .bookmark-header-actions {
   display: flex;
