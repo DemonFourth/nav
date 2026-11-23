@@ -2977,6 +2977,8 @@ watch(() => props.show, async (newVal) => {
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
+  /* 让出设置弹窗右上角的关闭按钮（16px 边距 + 30px 宽 + 间隔），否则右侧那组会被 X 压住 */
+  padding-right: 40px;
 }
 .panel-header-row .panel-header-text { min-width: 0; }
 .click-usage-inline {

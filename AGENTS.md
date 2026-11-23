@@ -942,7 +942,7 @@ nav 模式记录每个书签从卡片被打开的**今日 / 本周 / 全部**次
 - 卡片 tooltip：有记录时显示「使用：打开 N 次 · 今天 N 次」（悬停 500ms），作为 `1·12` 的无歧义对照。
 - 设置 → 书签：每行在 **URL 行末尾**显示「今日 X · 本周 Y · 共 Z」，没有记录显示「未打开」（不要放回分类路径与操作按钮之间，也不要单独占一列挤出 URL）。
 - 设置 → **点击**（独立 tab）：顶部四块 `今日点击 / 本周点击 / 总点击 / 用过的书签`，下面是一张**全量**列表「已记录的书签」（总数 > 0 的都在，不截断前 10），支持搜索与排序（总次数 / 最近打开 / 今日次数），行尾 ↗ 直接打开书签。**不要再把它塞回「趋势」tab**：趋势讲的是「新增书签」，两者口径不同，混在一页会被读成同一套数据。
-- 清空入口在**标题行右侧**（`当前占用 609 B · 清空记录`，ghost 小按钮 + `v-tooltip` 说明），底部不再单独占一块危险区域；点按钮仍走 `ConfirmDialog` 二次确认。
+- 清空入口在**标题行右侧**（`当前占用 609 B · 清空记录`，ghost 小按钮 + `v-tooltip` 说明），底部不再单独占一块危险区域；点按钮仍走 `ConfirmDialog` 二次确认。这一行用 `.panel-header-row` 并**必须保留 `padding-right: 40px`**：设置弹窗的 `.modal-close-btn` 绝对定位在右上角（`top/right: 16px`、30px 宽），不留出这段间距时右侧按钮会被 X 压住。
 - 点击列表**不再单独做「最近打开」区块**（那只是同一批数据按 `lastAt` 的前 5 条）；需要看最近就切排序。也**不要在统计页放「编辑」入口**：这个页面的动作只有看走势和打开书签。
 - 列表用 `useIncrementalRender`（60 行/批，`scrollRootRef: settingsContentRef`，`activateWhen: activeTab === 'clicks'`），不要一次渲染几百行图标。
 - 全库汇总走 `src/utils/clickStats.js` 的 `getClickTotals(state, now, { top, recent })`（今日/本周/总/`tracked`/`top[]`/`recent[]`），`useClickStats().totals` 与 `.statsBytes` 是响应式封装；不要在组件里自己遍历 `state.stats`。清空走 `useClickStats().clearStats()`（保留 `deviceId`）。
