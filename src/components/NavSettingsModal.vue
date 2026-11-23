@@ -4246,8 +4246,8 @@ textarea.setting-input {
 }
 .bookmark-panel-header {
   /* 标题与副标题已并成一行；下面紧跟的是死链统计这种「元信息」行，
-     不是卡片内容，所以间距收窄到 16px，避免标题与统计之间留一条空带 */
-  margin-bottom: 16px;
+     不是卡片内容，所以间距收窄到 8px，避免标题与统计之间留一条空带 */
+  margin-bottom: 8px;
 }
 .bookmark-header-actions {
   display: flex;
@@ -4255,12 +4255,40 @@ textarea.setting-input {
   gap: 10px;
   flex-wrap: wrap;
 }
+
+/* 顶部操作行统一控件高度：排序下拉 / 从未打开 / 新增 三者同高，
+   否则「新增」按钮按自身 padding 撑到 35px，整行跟着变高 */
+.bookmark-header-actions .bookmark-sort-select,
+.bookmark-header-actions .bookmark-unused-toggle,
+.bookmark-header-actions .btn-primary-sm {
+  height: 30px;
+  box-sizing: border-box;
+}
+.bookmark-header-actions .bookmark-unused-toggle {
+  padding: 0 2px;
+}
+.bookmark-header-actions .btn-primary-sm {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 12px;
+  border-width: 1px;
+  font-size: 0.75rem;
+}
+
 .bookmark-toolbar {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 0.75rem 0;
+  padding: 6px 0;
   border-bottom: 1px solid var(--card-border);
+}
+
+/* 搜索框与分类筛选同高（原来 35px vs 29px，靠 padding 拼出来的差异） */
+.bookmark-toolbar .bookmark-search-wrap,
+.bookmark-toolbar .filter-select-input {
+  height: 32px;
+  box-sizing: border-box;
 }
 .bookmark-toolbar.elevated {
   position: relative;
@@ -4458,7 +4486,7 @@ textarea.setting-input {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 0 6px;
+  padding: 8px 0 4px;
   position: sticky;
   top: 0;
   z-index: 1;
@@ -4496,7 +4524,7 @@ textarea.setting-input {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 10px 0;
+  padding: 5px 0;
   border-bottom: 1px solid var(--row-divider);
   transition: background 0.15s;
 }
@@ -4547,6 +4575,7 @@ textarea.setting-input {
   align-items: baseline;
   gap: 10px;
   min-width: 0;
+  line-height: 1.3;
 }
 .bookmark-meta-line .bookmark-link-dot {
   align-self: center;
@@ -5219,7 +5248,7 @@ textarea.setting-input {
   align-items: center;
   gap: 12px;
   flex-wrap: wrap;
-  padding: 0 0 14px;
+  padding: 0 0 8px;
 }
 
 .link-health-stat {
@@ -5261,8 +5290,21 @@ textarea.setting-input {
   flex-wrap: wrap;
 }
 
+/* 状态筛选胶囊与「重新检测」同高，避免按钮把统计行撑高 */
+.link-health-actions .btn-secondary-sm {
+  flex: 0 0 auto;
+  height: 26px;
+  padding: 0 10px;
+  border-width: 1px;
+  font-size: 12px;
+  line-height: 1;
+}
+
 .link-health-chip {
-  padding: 3px 10px;
+  height: 26px;
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
   border-radius: 9999px;
   border: 1px solid var(--border);
   background: transparent;
