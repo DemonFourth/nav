@@ -2961,21 +2961,29 @@ watch(() => props.show, async (newVal) => {
 }
 
 /* 标题与副标题同行（基线对齐），副标题字号小于标题。
-   这样标题区只占一行，不再在标题下方白留一行高度。 */
+   这样标题区只占一行，不再在标题下方白留一行高度。
+   行高必须收紧：默认继承 body 的 1.6，18.4px 标题会撑出 29.4px 行盒，
+   文字上下各多出 5px 空白，与 margin-bottom 叠起来就是一条明显的空带。 */
 .panel-header {
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;
   gap: 4px 12px;
-  margin-bottom: 28px;
+  margin-bottom: 16px;
 }
 .panel-title {
   font-size: 1.15rem;
   font-weight: 700;
   color: var(--text-primary);
   letter-spacing: -0.02em;
+  line-height: 1.3;
 }
-.panel-desc { font-size: 0.8rem; color: var(--text-secondary); font-weight: 400; }
+.panel-desc {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  font-weight: 400;
+  line-height: 1.4;
+}
 
 /* 右侧挂操作区的标题行：左「标题 + 副标题」，右按钮组 */
 .panel-header-row {

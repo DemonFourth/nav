@@ -258,7 +258,7 @@ const confirmDelete = async (tag) => {
   align-items: baseline;
   flex-wrap: wrap;
   gap: 4px 12px;
-  margin-bottom: 28px;
+  margin-bottom: 18px;
 }
 
 .panel-title {
@@ -267,12 +267,14 @@ const confirmDelete = async (tag) => {
   letter-spacing: -0.02em;
   color: var(--text);
   margin: 0;
+  line-height: 1.3;
 }
 
 .panel-desc {
   font-size: 0.8rem;
   color: var(--text-secondary);
   margin: 0;
+  line-height: 1.4;
 }
 
 .tag-toolbar {
@@ -648,9 +650,12 @@ const confirmDelete = async (tag) => {
 }
 
 .tag-summary {
-  display: inline-flex;
+  /* inline-flex 会落在父级行盒里，额外吃到基线以下的空白（实测多出 4px）；
+     改成块级 + fit-content 后间距才等于 margin-bottom */
+  display: flex;
+  width: fit-content;
   align-items: center;
-  margin-bottom: 0.75rem;
+  margin-bottom: 0.5rem;
   padding: 0.25rem 0.75rem;
   background: color-mix(in srgb, var(--primary) 9%, transparent);
   border: 1px solid color-mix(in srgb, var(--primary) 22%, transparent);
