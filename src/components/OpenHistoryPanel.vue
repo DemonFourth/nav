@@ -5,7 +5,7 @@
         最近打开 · 共 <strong>{{ total }}</strong> 条<template v-if="trackedCount"> · {{ trackedCount }} 个书签</template>
       </span>
       <span class="open-history-bar-actions">
-        <button v-if="total" type="button" class="open-history-clear" @click="handleClear">清空记录</button>
+        <button v-if="total" type="button" class="open-history-clear" @click="handleClear">清空历史</button>
         <button type="button" class="open-history-exit" @click="emit('close')">退出</button>
       </span>
     </div>
@@ -117,7 +117,7 @@ const handleOpen = (bookmark) => {
 }
 
 const handleClear = async () => {
-  const confirmed = await confirmDialog.value?.open('确定要清空全部打开记录吗？此操作不可恢复。', '清空记录')
+  const confirmed = await confirmDialog.value?.open('确定要清空全部打开历史吗？此操作不可恢复（只清历史，不影响卡片使用次数）。', '清空历史')
   if (!confirmed) return
   clearHistory()
 }

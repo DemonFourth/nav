@@ -1005,10 +1005,10 @@
                   <button
                     type="button"
                     class="click-clear-btn"
-                    v-tooltip="'清空后今日 / 本周 / 总计全部归零，无法恢复；书签本身不受影响'"
+                    v-tooltip="'清空后今日 / 本周 / 总计全部归零，无法恢复；不影响最近打开历史，书签本身不受影响'"
                     @click="clearClickStatsNow"
                   >
-                    清空记录
+                    清空统计
                   </button>
                 </div>
               </div>
@@ -1933,12 +1933,12 @@ const clickStatsSizeText = computed(() => {
 
 const clearClickStatsNow = async () => {
   const confirmed = await confirmDialog.value.open(
-    '确定清空所有点击记录吗？\n今日 / 本周 / 总计会全部归零，且无法恢复。书签本身不受影响。',
-    '清空点击记录'
+    '确定清空所有点击统计吗？\n今日 / 本周 / 总计会全部归零，且无法恢复。不影响最近打开历史，书签本身不受影响。',
+    '清空点击统计'
   )
   if (!confirmed) return
   clearClickStats()
-  toastSuccess('点击记录已清空')
+  toastSuccess('点击统计已清空')
 }
 
 const groupedBookmarks = computed(() => {
