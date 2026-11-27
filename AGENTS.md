@@ -450,7 +450,8 @@ nav 模式支持按标签浏览书签，访客与登录用户均可用。标签�
 - 交互：点标签**累加**，再点同一标签**取消**（大小写忽略）。
 - 三个入口行为一致：标签行 / 全部标签弹窗 / 卡片上的标签。
 - 标签上的数字徽标保持**全站数量**，不随筛选联动。
-- 弹窗底部：`已选 N 个 · 当前命中 M 个书签`；未选标签时显示 `共 T 个标签 · 覆盖 B 个书签`（T/B 为全站统计，不是已选数量）。
+- 弹窗表头右侧：`已选 N 个 · 当前命中 M 个书签 · 点标签累加筛选，再点取消`；未选标签时显示 `共 T 个标签 · 覆盖 B 个书签`（T/B 为全站统计，不是已选数量）。`≤900px` 隐藏「点标签累加筛选…」提示，只留数量摘要。
+- 弹窗**无底部 footer**（原「完成」按钮已移除，关闭走右上角 × / 遮罩 / Esc）；底部留白由 `body-padding` 底边 1.5rem 保证，列表滚到底不贴边。
 - 空态：单标签为 `没有带“A”标签的书签`；多标签为 `没有同时带「A、B」标签的书签`。
 
 ### 吸顶规则
@@ -477,7 +478,7 @@ nav 模式支持按标签浏览书签，访客与登录用户均可用。标签�
 | 文件 | 作用 |
 |------|------|
 | `src/utils/tagBrowse.js` | 纯函数：`parseTags` / `buildTagStats` / `countBookmarksWithTags` / `normalizeTagList` / `toggleTagSelection` / `matchesAllTags` / `pruneMissingTags` / `buildTagGroups`（AND）/ `filterAndSortTags` |
-| `src/components/TagOverviewDialog.vue` | 多选弹窗：emit `toggle`，不自动关闭；底部已选/命中摘要 + 「完成」 |
+| `src/components/TagOverviewDialog.vue` | 多选弹窗：emit `toggle`，不自动关闭；已选/命中摘要走 `#header-extra` 表头右侧，无底部 footer |
 | `src/components/NavCardGrid.vue` | `groups` / `emptyText` / `group-click`；分组态禁用拖拽 |
 | `src/views/NavItemView.vue` | 标签行、吸顶容器、`activeTags` / `tagGroups` / `tagMatchCount`、组头跳分类、菜单高亮开关 |
 | `tests/tag-browse.test.js` | 15 个 Node 单测，`npm run test:tags` |
@@ -1298,7 +1299,7 @@ if (!confirmed) return
 | `maxWidth` | string | `'440px'` | 面板最大宽度 |
 | `bodyFill` | boolean | `false` | body 变为纵向 flex 容器，插槽内 `.is-grow` 区块吃剩余高度（见下） |
 
-- **Slots**：default（body 内容区）、`footer`（底部按钮区）
+- **Slots**：default（body 内容区）、`header-extra`（表头右侧、关闭按钮左侧的附加信息，右对齐且单行省略）、`footer`（底部按钮区）
 - **CSS**：非 scoped，集中管理；依赖 `var(--nav-glass)`、`var(--nav-bg)`、`var(--nav-border)` 等主题变量
 - **滚动锁**：打开时把 `body.style.overflow` 设为 `hidden`（模块级计数，多个弹窗嵌套时最后一个关闭才恢复），`.dialog-body` 与列表另加 `overscroll-behavior: contain`，避免滚轮/触摸透传到背后页面
 - **不要**用于纯文字确认弹窗（用 `ConfirmDialog`）

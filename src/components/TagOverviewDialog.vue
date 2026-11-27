@@ -3,10 +3,20 @@
     :show="show"
     title="全部标签"
     max-width="min(1080px, 80vw)"
-    body-padding="0.625rem 1.25rem 1.25rem"
+    body-padding="0.625rem 1.25rem 1.5rem"
     body-fill
     @close="emit('close')"
   >
+    <template #header-extra>
+      <span v-if="activeTags.length" class="tag-overview-summary">
+        已选 {{ activeTags.length }} 个 · 当前命中 <strong>{{ matchCount }}</strong> 个书签
+        <span class="tag-overview-hint">· 点标签累加筛选，再点取消</span>
+      </span>
+      <span v-else class="tag-overview-summary">
+        共 {{ tags.length }} 个标签 · 覆盖 <strong>{{ bookmarkCount }}</strong> 个书签
+      </span>
+    </template>
+
     <div class="tag-overview is-grow">
       <div v-if="activeTags.length" class="tag-overview-selected">
         <span class="tag-overview-selected-label">已选</span>
@@ -56,23 +66,6 @@
       </div>
       <p v-else class="tag-overview-empty">没有匹配的标签</p>
     </div>
-
-    <template #footer>
-      <div class="tag-overview-footer">
-        <span>
-          <template v-if="activeTags.length">
-            已选 {{ activeTags.length }} 个 · 当前命中 {{ matchCount }} 个书签
-          </template>
-          <template v-else>
-            共 {{ tags.length }} 个标签 · 覆盖 {{ bookmarkCount }} 个书签
-          </template>
-        </span>
-        <span class="tag-overview-actions">
-          <span class="tag-overview-hint">点标签累加筛选 · 再点取消</span>
-          <button class="tag-overview-done" @click="emit('close')">完成</button>
-        </span>
-      </div>
-    </template>
   </BaseDialog>
 </template>
 
@@ -289,44 +282,22 @@ watch(() => props.show, (visible) => {
   color: var(--nav-text-secondary);
   font-size: 0.8rem;
 }
-.tag-overview-footer {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  width: 100%;
-  font-size: 0.72rem;
-  color: var(--nav-text-secondary);
-}
-.tag-overview-actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  flex-shrink: 0;
-}
-.tag-overview-done {
-  padding: 4px 12px;
-  border: 1px solid color-mix(in srgb, var(--nav-primary) 35%, transparent);
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--nav-primary) 12%, transparent);
+.tag-overview-summary strong {
   color: var(--nav-primary);
-  font-family: inherit;
-  font-size: 0.75rem;
   font-weight: 600;
-  cursor: pointer;
 }
-.tag-overview-done:hover {
-  background: color-mix(in srgb, var(--nav-primary) 20%, transparent);
+.tag-overview-hint {
+  color: var(--nav-text-secondary);
+  opacity: 0.8;
+}
+@media (max-width: 900px) {
+  .tag-overview-hint {
+    display: none;
+  }
 }
 @media (max-width: 640px) {
   .tag-overview-list {
     grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
-  }
-  .tag-overview-footer {
-    flex-wrap: wrap;
-  }
-  .tag-overview-actions {
-    width: 100%;
-    justify-content: space-between;
   }
 }
 </style>
