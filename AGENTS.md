@@ -1011,7 +1011,7 @@ nav 模式记录每个书签从卡片被打开的**今日 / 本周 / 全部**次
 与标签筛选/站内搜索同构：结果直接渲染在 `content-section`，**不使用 BaseDialog**。
 
 - **右下角悬浮圆钮**（`.open-history-fab`，`fixed; right/bottom: 24px`），挂在 `NavItemView`，`needsLogin` 时不渲染；点击**切换**历史视图（激活时钮变主色实心、`aria-pressed="true"`）。
-- 历史视图 = `OpenHistoryPanel`：顶部上下文栏「最近打开 · 共 N 条 · M 个书签」+「清空记录」+「退出」；下方按天分组时间线，组头「今天 / 昨天 / M月D日 / YYYY年M月D日」+ 条数，行 = `LazyIcon` + 名称 + `HH:MM`，点行在新标签打开。
+- 历史视图 = `OpenHistoryPanel`：顶部上下文栏「最近打开 · 共 N 条 · M 个书签」+「清空记录」+「退出」；下方按天分组时间线，组头「今天 / 昨天 / M月D日 / YYYY年M月D日」+ 条数，行 = `LazyIcon` + 名称 + `HH:MM:SS`，点行在新标签打开。
 - 清空走 `ConfirmDialog` 二次确认；空态「还没有打开记录」。
 - 列表用 `useIncrementalRender`（60 行/批，滚动根为视口；组件挂载后 `nextTick(setup)` 建立观察器）。
 

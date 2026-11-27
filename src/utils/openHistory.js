@@ -98,14 +98,15 @@ export function pruneOpenHistory(state, { maxEntries = OPEN_HISTORY_MAX_ENTRIES 
 }
 
 /**
- * 时刻 → HH:MM（本地时区）。
+ * 时刻 → HH:MM:SS（本地时区）。
  * @param {number} ms
  */
 export function formatOpenTime(ms) {
   const d = new Date(ms)
   const hour = String(d.getHours()).padStart(2, '0')
   const minute = String(d.getMinutes()).padStart(2, '0')
-  return `${hour}:${minute}`
+  const second = String(d.getSeconds()).padStart(2, '0')
+  return `${hour}:${minute}:${second}`
 }
 
 /**

@@ -13,11 +13,11 @@ import {
   OPEN_HISTORY_MAX_ENTRIES
 } from '../src/utils/openHistory.js'
 
-const at = (y, m, d, h = 12, min = 0) => new Date(y, m - 1, d, h, min).getTime()
+const at = (y, m, d, h = 12, min = 0, sec = 0) => new Date(y, m - 1, d, h, min, sec).getTime()
 
-test('formatOpenTime 补零到 HH:MM', () => {
-  assert.equal(formatOpenTime(at(2026, 11, 18, 9, 5)), '09:05')
-  assert.equal(formatOpenTime(at(2026, 11, 18, 23, 59)), '23:59')
+test('formatOpenTime 补零到 HH:MM:SS', () => {
+  assert.equal(formatOpenTime(at(2026, 11, 18, 9, 5) + 7000), '09:05:07')
+  assert.equal(formatOpenTime(at(2026, 11, 18, 23, 59, 59)), '23:59:59')
 })
 
 test('parseOpenHistory 容错并返回空结构', () => {
@@ -97,7 +97,7 @@ test('groupOpenHistory 按天分组并组内倒序', () => {
   assert.deepEqual(groups.map(g => g.label), ['今天', '昨天', '1月5日'])
   assert.deepEqual(groups[0].items.map(i => i.id), [2, 1])
   assert.deepEqual(groups[1].items.map(i => i.id), [3, 4])
-  assert.equal(groups[0].items[0].timeLabel, '14:30')
+  assert.equal(groups[0].items[0].timeLabel, '14:30:00')
   assert.equal(groups[0].items[0].at, at(2026, 11, 18, 14, 30))
 })
 
