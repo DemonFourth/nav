@@ -984,7 +984,7 @@ nav 模式记录每个书签从卡片被打开的**今日 / 本周 / 全部**次
 |---|---|---|
 | 粒度 | 按书签聚合 + 每天次数桶 | 每次打开一条 `{ id, at }` |
 | 容量 | 日桶永久保留，累计不裁剪 | 最近 2000 条，超出淘汰最旧 |
-| 用途 | 卡片 `今天·总计` 胶囊、设置 → 点击 | 右下角悬浮钮的按天时间线 |
+| 用途 | 卡片 `今天·总计` 胶囊、设置 → 点击 | 右下角悬浮钮打开的按天时间线 |
 
 - 合并会互相拖累：事件流有 2000 条上限，用它当唯一数据源会让「共 N 次」随截断越用越小；两者的保留策略天然冲突。
 - **写入统一走 `src/composables/useBookmarkOpen.js` 的 `recordBookmarkOpen(id)`**：内部同时写统计和事件，新增记录点只调它，不要分别调两个 composable。
@@ -992,7 +992,7 @@ nav 模式记录每个书签从卡片被打开的**今日 / 本周 / 全部**次
 ### 记账口径
 
 - 与点击统计同一调用点：`NavCard.handleCardClick`、`BookmarkCard.handleClick` 的非编辑分支。
-- 从历史弹窗里点条目再打开**也会再记一条**（那是真实打开，卡片胶囊同步 +1）。
+- 从历史视图里点条目再打开**也会再记一条**（那是真实打开，卡片胶囊同步 +1）。
 - 登录与未登录都记录；访客的轨迹只留在访客自己的浏览器。
 
 ### 存储
@@ -1006,13 +1006,23 @@ nav 模式记录每个书签从卡片被打开的**今日 / 本周 / 全部**次
 - 约 30 字节/条，2000 条约 60KB；写失败（隐私模式 / 配额满）只 `console.warn`，不影响打开网页。
 - 已删除的书签按**当前书签集**在渲染时过滤（id 找不到就跳过），避免点开不存在的条目。
 
-### 界面
+### 界面（内联视图，不是弹窗）
 
-- **右下角悬浮圆钮**（`.open-history-fab`，`fixed; right/bottom: 24px`），挂在 `NavItemView`，`needsLogin` 时不渲染。
-- 点开 `BaseDialog`（`body-fill`）：按天分组时间线，组头「今天 / 昨天 / M月D日 / YYYY年M月D日」+ 条数，行 = `LazyIcon` + 名称 + `HH:MM`，点行在新标签打开。
-- 空态「还没有打开记录」；底部左侧 ghost「清空记录」走 `ConfirmDialog` 二次确认，右侧「完成」（footer 用 `justify-content: flex-end` + 清空按钮 `margin-right: auto`，清空后「完成」仍靠右）。
-- 列表用 `useIncrementalRender`（60 行/批，`scrollRootRef` 指向列表自身）。
-- 悬浮钮 `z-index: 150`（低于弹窗遮罩 10000，高于内容）。**胶囊状态类加 `is-` 前缀**的约定同样适用，不要再起 `loading` 这类通用名。
+与标签筛选/站内搜索同构：结果直接渲染在 `content-section`，**不使用 BaseDialog**。
+
+- **右下角悬浮圆钮**（`.open-history-fab`，`fixed; right/bottom: 24px`），挂在 `NavItemView`，`needsLogin` 时不渲染；点击**切换**历史视图（激活时钮变主色实心、`aria-pressed="true"`）。
+- 历史视图 = `OpenHistoryPanel`：顶部上下文栏「最近打开 · 共 N 条 · M 个书签」+「清空记录」+「退出」；下方按天分组时间线，组头「今天 / 昨天 / M月D日 / YYYY年M月D日」+ 条数，行 = `LazyIcon` + 名称 + `HH:MM`，点行在新标签打开。
+- 清空走 `ConfirmDialog` 二次确认；空态「还没有打开记录」。
+- 列表用 `useIncrementalRender`（60 行/批，滚动根为视口；组件挂载后 `nextTick(setup)` 建立观察器）。
+
+### 视图互斥（必须遵守）
+
+`openHistoryActive` 是第三种内联视图状态，与搜索 / 标签筛选 / 分类浏览互斥：
+
+- 进入历史：清空搜索与标签、`animationKey++`、回顶部；菜单不高亮（`active-menu`/`active-sub-menu` 传 `null`，`activePath` 返回 `[]`）。
+- 退出历史（点钮 / 「退出」/ 选菜单 / 搜索 / 点标签）：恢复分类浏览并回顶部。
+- 历史视图期间：标签行隐藏（`!searchResults && !openHistoryActive`）、禁用卡片拖拽（`canReorder` 加 `!openHistoryActive`）、`currentBookmarks` 返回 `[]` 以跳过死链检测等副作用。
+- 悬浮钮 `z-index: 150`（高于内容、低于弹窗遮罩 10000）。
 
 ### 相关文件
 
@@ -1021,8 +1031,9 @@ nav 模式记录每个书签从卡片被打开的**今日 / 本周 / 全部**次
 | `src/utils/openHistory.js` | 纯函数：事件校验、追加、2000 条裁剪、按天分组、时刻/日期标签、容错解析 |
 | `src/composables/useOpenHistory.js` | 模块级响应式状态、持久化、`storage` 跨 tab 同步、60 秒跨天刷新 |
 | `src/composables/useBookmarkOpen.js` | 统一写入入口：一次写统计 + 历史 |
-| `src/components/OpenHistoryButton.vue` | 悬浮钮 + 时间线弹窗 + 清空确认 |
-| `src/views/NavItemView.vue` | 挂载 `OpenHistoryButton`（`!needsLogin`） |
+| `src/components/OpenHistoryButton.vue` | 右下角悬浮切换钮（纯触发器，不承载列表） |
+| `src/components/OpenHistoryPanel.vue` | 内联时间线：上下文栏 / 按天分组 / 增量渲染 / 清空确认 |
+| `src/views/NavItemView.vue` | `openHistoryActive` 状态、视图互斥、挂载钮与面板（`!needsLogin`） |
 | `tests/open-history.test.js` | `npm run test:history` |
 
 ## 故障排查：白屏问题

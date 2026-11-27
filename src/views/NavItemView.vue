@@ -2,8 +2,8 @@
   <div class="nav-item-view" :class="{ 'drag-reordering': dragReorderActive }" :style="backgroundStyle">
     <NavBar 
       :menus="menuTree"
-      :active-menu="tagFilterActive || searchResults ? null : activeMenu"
-      :active-sub-menu="tagFilterActive || searchResults ? null : activeSubMenu"
+      :active-menu="tagFilterActive || searchResults || openHistoryActive ? null : activeMenu"
+      :active-sub-menu="tagFilterActive || searchResults || openHistoryActive ? null : activeSubMenu"
       :custom-title="customTitle"
       :reorderable="isAuthenticated"
       :active-path="activePath"
@@ -45,7 +45,7 @@
       <button class="nav-login-btn" @click="requireAuth()">立即登录</button>
     </div>
 
-    <div v-if="!needsLogin && tagStats.length && !searchResults" class="tag-filter-sticky" :class="{ 'is-pinned': tagFilterActive }">
+    <div v-if="!needsLogin && tagStats.length && !searchResults && !openHistoryActive" class="tag-filter-sticky" :class="{ 'is-pinned': tagFilterActive }">
       <div class="category-tabs">
         <button
           v-for="tag in topTags"
@@ -83,7 +83,12 @@
     </div>
 
     <div v-if="!needsLogin" class="content-section">
-      <div v-if="showSkeleton" class="nav-skeleton-grid" aria-hidden="true">
+      <OpenHistoryPanel
+        v-if="openHistoryActive"
+        :bookmarks="bookmarks"
+        @close="closeOpenHistory"
+      />
+      <div v-else-if="showSkeleton" class="nav-skeleton-grid" aria-hidden="true">
         <div v-for="n in 8" :key="n" class="nav-skeleton-card">
           <span class="nav-skeleton-icon"></span>
           <span class="nav-skeleton-lines">
@@ -166,7 +171,11 @@
       @toggle="handleTagClick"
     />
 
-    <OpenHistoryButton v-if="!needsLogin" :bookmarks="bookmarks" />
+    <OpenHistoryButton
+      v-if="!needsLogin"
+      :active="openHistoryActive"
+      @toggle="toggleOpenHistory"
+    />
   </div>
 </template>
 
@@ -184,6 +193,7 @@ import CategoryCreateDialog from '../components/CategoryCreateDialog.vue'
 import TagOverviewDialog from '../components/TagOverviewDialog.vue'
 import MoveCategoryDialog from '../components/MoveCategoryDialog.vue'
 import OpenHistoryButton from '../components/OpenHistoryButton.vue'
+import OpenHistoryPanel from '../components/OpenHistoryPanel.vue'
 import { useBookmarks } from '../composables/useBookmarks'
 import { useSettings } from '../composables/useSettings'
 import { useAuth } from '../composables/useAuth'
@@ -230,6 +240,7 @@ const activeTags = ref([])
 const showTagOverview = ref(false)
 const searchResults = ref(null)
 const dragReorderActive = ref(false)
+const openHistoryActive = ref(false)
 
 const categoryOptions = computed(() => {
   if (!categories.value.length) return []
@@ -278,8 +289,8 @@ const menuTree = computed(() => {
 
 // 从根到当前选中项的分类路径，用于逐级递减高亮祖先
 const activePath = computed(() => {
-  // 标签/搜索视图期间不高亮任何分类（activeMenu/activeSubMenu 仅用于清除筛选后恢复）
-  if (tagFilterActive.value || searchResults.value) return []
+  // 标签/搜索/历史视图期间不高亮任何分类（activeMenu/activeSubMenu 仅用于清除视图后恢复）
+  if (tagFilterActive.value || searchResults.value || openHistoryActive.value) return []
   const targetId = activeSubMenu.value?.id ?? activeMenu.value?.id
   if (!targetId) return []
   const search = (nodes, trail) => {
@@ -352,6 +363,9 @@ const getCategoryCount = (categoryId) => {
 }
 
 const currentBookmarks = computed(() => {
+  // 历史视图期间不渲染分类卡片，返回空列表避免触发书签相关副作用（如死链检测）
+  if (openHistoryActive.value) return []
+
   if (tagGroups.value) {
     return tagGroups.value.flatMap(group => group.bookmarks)
   }
@@ -404,13 +418,13 @@ const gridEmptyText = computed(() => {
 
 // 仅已登录 + 浏览某分类 + 非搜索结果 + 非标签筛选时允许排序
 const canReorder = computed(() => {
-  return isAuthenticated.value && !searchResults.value && !tagFilterActive.value && !!activeMenu.value
+  return isAuthenticated.value && !searchResults.value && !tagFilterActive.value && !openHistoryActive.value && !!activeMenu.value
 })
 
 // A3：登录后、分类浏览时在网格末尾显示「新增书签」卡片
 const showAddBookmarkCard = computed(() => {
   if (!isAuthenticated.value) return false
-  if (searchResults.value || tagFilterActive.value) return false
+  if (searchResults.value || tagFilterActive.value || openHistoryActive.value) return false
   return !!(activeSubMenu.value || activeMenu.value)
 })
 
@@ -471,6 +485,26 @@ const clearSearchResults = () => {
   searchResults.value = null
   searchQueryText.value = ''
   activeTags.value = []
+  openHistoryActive.value = false
+}
+
+const openOpenHistory = () => {
+  clearSearchResults()
+  openHistoryActive.value = true
+  animationKey.value++
+  resetScrollToTop()
+}
+
+const closeOpenHistory = () => {
+  if (!openHistoryActive.value) return
+  openHistoryActive.value = false
+  animationKey.value++
+  resetScrollToTop()
+}
+
+const toggleOpenHistory = () => {
+  if (openHistoryActive.value) closeOpenHistory()
+  else openOpenHistory()
 }
 
 // 用户主动清空搜索（搜索框 X / 「清除搜索」）也要回顶部；
@@ -504,6 +538,7 @@ const handleSearchResults = (results, query = '') => {
   searchResults.value = results
   searchQueryText.value = query
   activeTags.value = []
+  openHistoryActive.value = false
   animationKey.value++
   resetScrollToTop()
 }
@@ -515,6 +550,7 @@ const handleTagClick = (name) => {
   navSearchRef.value?.clearSearch()
   activeTags.value = next
   searchResults.value = null
+  openHistoryActive.value = false
   animationKey.value++
   resetScrollToTop()
 }
