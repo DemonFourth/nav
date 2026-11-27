@@ -11,7 +11,7 @@
               </svg>
             </button>
           </div>
-          <div class="dialog-body" :class="{ 'is-fill': bodyFill }"><slot /></div>
+          <div class="dialog-body" :class="{ 'is-fill': bodyFill }" :style="bodyStyle"><slot /></div>
           <div v-if="$slots.footer" class="dialog-footer"><slot name="footer" /></div>
         </div>
       </div>
@@ -34,7 +34,9 @@ const props = defineProps({
   maxWidth: { type: String, default: '440px' },
   // 让 body 成为纵向 flex 容器：内容里的「可伸缩区块」吃掉剩余高度，
   // 弹窗被 80vh 夹住时由该区块自己缩短，避免 body 滚动把内容底部裁掉
-  bodyFill: { type: Boolean, default: false }
+  bodyFill: { type: Boolean, default: false },
+  // 覆盖 .dialog-body 的 padding（需更紧凑的间距时传，如 "0.625rem 1.25rem 1.25rem"）
+  bodyPadding: { type: String, default: '' }
 })
 
 const emit = defineEmits(['close'])
@@ -42,6 +44,10 @@ const emit = defineEmits(['close'])
 const menuStyle = computed(() => ({
   maxWidth: props.maxWidth
 }))
+
+const bodyStyle = computed(() => (
+  props.bodyPadding ? { padding: props.bodyPadding } : null
+))
 
 /* 打开时锁住页面滚动，避免滚轮/触摸在弹窗边缘透传到背后页面 */
 const lockBodyScroll = () => {
@@ -98,7 +104,7 @@ onBeforeUnmount(() => {
   justify-content: space-between;
   align-items: center;
   padding: 1rem 1.25rem;
-  border-bottom: 1px solid var(--card-border);
+  border-bottom: 1px solid var(--nav-border);
 }
 .dialog-header h3 {
   font-size: 1rem;
@@ -147,7 +153,7 @@ onBeforeUnmount(() => {
   justify-content: flex-end;
   gap: 8px;
   padding: 1rem 1.25rem;
-  border-top: 1px solid var(--card-border);
+  border-top: 1px solid var(--nav-border);
 }
 /* 共享小号按钮：BaseDialog 内的 footer 插槽内容来自各弹窗组件，
    scoped 样式无法跨组件生效，因此在弹窗骨架里统一提供一份兜底定义 */

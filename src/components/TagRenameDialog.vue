@@ -165,7 +165,7 @@ defineExpose({
   justify-content: space-between;
   align-items: center;
   padding: 1rem 1.25rem;
-  border-bottom: 1px solid var(--card-border);
+  border-bottom: 1px solid var(--nav-border);
 }
 .dialog-header h3 {
   font-size: 1rem;
@@ -200,7 +200,7 @@ defineExpose({
   justify-content: flex-end;
   gap: 8px;
   padding: 1rem 1.25rem;
-  border-top: 1px solid var(--card-border);
+  border-top: 1px solid var(--nav-border);
 }
 .modal-enter-active,
 .modal-leave-active {

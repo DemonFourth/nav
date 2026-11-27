@@ -1,5 +1,12 @@
 <template>
-  <BaseDialog :show="show" title="全部标签" max-width="min(1080px, 80vw)" body-fill @close="emit('close')">
+  <BaseDialog
+    :show="show"
+    title="全部标签"
+    max-width="min(1080px, 80vw)"
+    body-padding="0.625rem 1.25rem 1.25rem"
+    body-fill
+    @close="emit('close')"
+  >
     <div class="tag-overview is-grow">
       <div v-if="activeTags.length" class="tag-overview-selected">
         <span class="tag-overview-selected-label">已选</span>
