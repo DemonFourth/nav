@@ -5,6 +5,9 @@
         <div class="dialog-menu" :style="menuStyle" role="dialog" aria-modal="true" :aria-label="title" @click.stop>
           <div class="dialog-header">
             <h3>{{ title }}</h3>
+            <div v-if="$slots['header-meta']" class="dialog-header-meta">
+              <slot name="header-meta" />
+            </div>
             <div v-if="$slots['header-extra']" class="dialog-header-extra">
               <slot name="header-extra" />
             </div>
@@ -110,13 +113,24 @@ onBeforeUnmount(() => {
   border-bottom: 1px solid var(--nav-border);
 }
 .dialog-header h3 {
+  flex-shrink: 0;
   font-size: 1rem;
   font-weight: 600;
   color: var(--text-primary);
   margin: 0;
 }
-/* 表头右侧附加信息（如全部标签弹窗的已选/命中摘要）：
-   auto 左外边距压过 space-between，把摘要与关闭按钮一起贴到右侧 */
+/* 标题右侧的紧邻附加信息（如全部标签弹窗的已选/命中摘要） */
+.dialog-header-meta {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-left: 12px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 0.72rem;
+  color: var(--nav-text-secondary);
+}
+/* 表头右侧附加信息：auto 左外边距压过 space-between，把它和关闭按钮一起贴到右侧 */
 .dialog-header-extra {
   flex: 0 1 auto;
   min-width: 0;

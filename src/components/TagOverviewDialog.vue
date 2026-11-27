@@ -7,14 +7,17 @@
     body-fill
     @close="emit('close')"
   >
-    <template #header-extra>
+    <template #header-meta>
       <span v-if="activeTags.length" class="tag-overview-summary">
         已选 {{ activeTags.length }} 个 · 当前命中 <strong>{{ matchCount }}</strong> 个书签
-        <span class="tag-overview-hint">· 点标签累加筛选，再点取消</span>
       </span>
       <span v-else class="tag-overview-summary">
         共 {{ tags.length }} 个标签 · 覆盖 <strong>{{ bookmarkCount }}</strong> 个书签
       </span>
+    </template>
+
+    <template v-if="activeTags.length" #header-extra>
+      <span class="tag-overview-hint">点标签累加筛选，再点取消</span>
     </template>
 
     <div class="tag-overview is-grow">
