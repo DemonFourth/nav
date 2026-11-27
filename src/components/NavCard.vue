@@ -123,6 +123,7 @@ import { ref, computed, onMounted, onUpdated, onUnmounted, nextTick } from 'vue'
 import { getIconUrl, handleIconError } from '../composables/useIcon'
 import { useLinkHealth } from '../composables/useLinkHealth'
 import { useClickStats } from '../composables/useClickStats'
+import { recordBookmarkOpen } from '../composables/useBookmarkOpen'
 import { linkStateMeta, formatCheckedAt } from '../utils/linkHealth'
 import LazyIcon from './LazyIcon.vue'
 
@@ -170,7 +171,7 @@ let resizeObserver = null
 // 死链检测状态（结果由浏览器扩展写入 localStorage，这里只读缓存）
 const { hasExtension, checksEnabled, stateOf, reasonOf, checkedAtOf } = useLinkHealth()
 // 本机点击统计（localStorage，不经过后端）
-const { recordClick, summaryOf } = useClickStats()
+const { summaryOf } = useClickStats()
 const clickSummary = computed(() => summaryOf(props.bookmark.id))
 // 关掉检测或没装扩展时，残留缓存也不再显示圆点
 const linkState = computed(() => {
@@ -266,7 +267,7 @@ const hoverTitle = computed(() => {
 
 // 事件处理
 const handleCardClick = () => {
-  recordClick(props.bookmark.id)
+  recordBookmarkOpen(props.bookmark.id)
   window.open(props.bookmark.url, '_blank')
 }
 

@@ -165,6 +165,8 @@
       @close="showTagOverview = false"
       @toggle="handleTagClick"
     />
+
+    <OpenHistoryButton v-if="!needsLogin" :bookmarks="bookmarks" />
   </div>
 </template>
 
@@ -181,6 +183,7 @@ import ConfirmDialog from '../components/ConfirmDialog.vue'
 import CategoryCreateDialog from '../components/CategoryCreateDialog.vue'
 import TagOverviewDialog from '../components/TagOverviewDialog.vue'
 import MoveCategoryDialog from '../components/MoveCategoryDialog.vue'
+import OpenHistoryButton from '../components/OpenHistoryButton.vue'
 import { useBookmarks } from '../composables/useBookmarks'
 import { useSettings } from '../composables/useSettings'
 import { useAuth } from '../composables/useAuth'
