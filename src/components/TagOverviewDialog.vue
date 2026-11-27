@@ -1,6 +1,6 @@
 <template>
-  <BaseDialog :show="show" title="全部标签" max-width="640px" @close="emit('close')">
-    <div class="tag-overview">
+  <BaseDialog :show="show" title="全部标签" max-width="min(1080px, 80vw)" body-fill @close="emit('close')">
+    <div class="tag-overview is-grow">
       <div v-if="activeTags.length" class="tag-overview-selected">
         <span class="tag-overview-selected-label">已选</span>
         <span v-for="name in activeTags" :key="name" class="tag-overview-chip">
@@ -107,7 +107,13 @@ watch(() => props.show, (visible) => {
 </script>
 
 <style scoped>
+.tag-overview {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
 .tag-overview-selected {
+  flex: 0 0 auto;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -163,6 +169,7 @@ watch(() => props.show, (visible) => {
   opacity: 1;
 }
 .tag-overview-toolbar {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -210,11 +217,13 @@ watch(() => props.show, (visible) => {
   background: color-mix(in srgb, var(--nav-primary) 12%, transparent);
 }
 .tag-overview-list {
+  flex: 1 1 auto;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
   gap: 2px 8px;
-  max-height: 50vh;
+  min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .tag-overview-item {
   display: flex;
@@ -303,7 +312,7 @@ watch(() => props.show, (visible) => {
 }
 @media (max-width: 640px) {
   .tag-overview-list {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
   }
   .tag-overview-footer {
     flex-wrap: wrap;
