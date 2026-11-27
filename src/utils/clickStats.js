@@ -232,6 +232,30 @@ export function formatLastOpenedAt(ms, now = Date.now()) {
 }
 
 /**
+ * 最近打开的精确时刻：今天/昨天/MM-DD/YYYY-MM-DD + HH:MM:SS（本地时区）。
+ * @param {number} ms
+ * @param {number} [now]
+ * @returns {string}
+ */
+export function formatExactOpenedAt(ms, now = Date.now()) {
+  if (!ms || !Number.isFinite(ms) || ms <= 0) return '—'
+  const d = new Date(ms)
+  const pad = (n) => String(n).padStart(2, '0')
+  const time = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
+
+  const dayKey = toDateKey(ms)
+  if (dayKey === toDateKey(now)) return `今天 ${time}`
+  const yesterday = new Date(now)
+  yesterday.setDate(yesterday.getDate() - 1)
+  if (dayKey === toDateKey(yesterday.getTime())) return `昨天 ${time}`
+
+  const month = pad(d.getMonth() + 1)
+  const day = pad(d.getDate())
+  if (d.getFullYear() === new Date(now).getFullYear()) return `${month}-${day} ${time}`
+  return `${d.getFullYear()}-${month}-${day} ${time}`
+}
+
+/**
  * 全库汇总（本机）：今日 / 本周 / 总点击，以及最常用与最近打开的书签。
  * 只统计有点击记录的条目，删除的书签若残留条目也会计入（调用方按书签集过滤）。
  * @param {object} state

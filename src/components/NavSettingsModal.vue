@@ -1071,7 +1071,7 @@
                         <span :class="{ zero: !item.week }">周 {{ item.week }}</span>
                         <span class="click-row-total">共 {{ item.total }}</span>
                       </span>
-                      <span class="click-row-last">{{ formatLastOpened(item.lastAt) }}</span>
+                      <span class="click-row-last">{{ formatExactOpenedAt(item.lastAt) }}</span>
                       <button class="click-row-open" v-tooltip="'打开书签'" @click.stop="openClickBookmark(item.bookmark)">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="14" height="14">
                           <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
@@ -1391,7 +1391,7 @@ import { useAuthGuard } from '@/composables/useAuthGuard'
 import { useLinkHealth } from '@/composables/useLinkHealth'
 import { useClickStats } from '@/composables/useClickStats'
 import { formatCheckedAt, linkStateMeta } from '@/utils/linkHealth'
-import { formatLastOpenedAt, getDailySeries } from '@/utils/clickStats'
+import { formatExactOpenedAt, getDailySeries } from '@/utils/clickStats'
 import { buildCategoryTree, getCategoryPath } from '@/utils/categoryTree'
 import { searchBookmarks, SEARCH_FIELD_OPTIONS } from '@/utils/search'
 import { findPublicBookmarksInPrivateCategories } from '@/utils/privacyCheck'
@@ -1447,8 +1447,6 @@ const {
   clearStats: clearClickStats,
   state: clickStatsState
 } = useClickStats()
-const formatLastOpened = (ms) => formatLastOpenedAt(ms, Date.now())
-
 const categoryFlatList = computed(() => buildCategoryTree(categories.value).flatList)
 
 const { success: toastSuccess, error: toastError } = useToast()
@@ -4244,6 +4242,13 @@ textarea.setting-input {
   .custom-select-filter { width: 170px; }
 }
 
+/* 窄屏：精确时刻与今/周/共挤不下，先收起计数，保留名称与时间 */
+@media (max-width: 640px) {
+  .click-row { gap: 6px; }
+  .click-row-stats { display: none; }
+  .click-row-last { width: auto; }
+}
+
 /* ===== Bookmark Tab ===== */
 .bookmark-tab {
   padding: 0 !important;
@@ -5022,11 +5027,12 @@ textarea.setting-input {
 }
 .click-row-last {
   flex-shrink: 0;
-  width: 74px;
+  width: 124px;
   text-align: right;
   font-size: 0.7rem;
   color: var(--text-tertiary);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .click-empty {
   margin: 0;

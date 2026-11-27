@@ -8,6 +8,7 @@ import {
   getClickTotals,
   clearClickStats,
   formatLastOpenedAt,
+  formatExactOpenedAt,
   getDailySeries,
   pruneClickStats,
   serializeClickState,
@@ -110,6 +111,15 @@ test('formatLastOpenedAt 按时间跨度切换文案', () => {
   assert.equal(formatLastOpenedAt(now - 5 * 60 * 60 * 1000, now), '5 小时前')
   assert.equal(formatLastOpenedAt(now - 3 * 24 * 60 * 60 * 1000, now), '3 天前')
   assert.equal(formatLastOpenedAt(day(2025, 1, 2), now), '2025-01-02')
+})
+
+test('formatExactOpenedAt 精确到秒并区分今天/昨天/日期', () => {
+  const now = new Date(2026, 10, 18, 15, 0, 0).getTime()
+  assert.equal(formatExactOpenedAt(0, now), '—')
+  assert.equal(formatExactOpenedAt(new Date(2026, 10, 18, 9, 5, 7).getTime(), now), '今天 09:05:07')
+  assert.equal(formatExactOpenedAt(new Date(2026, 10, 17, 23, 59, 59).getTime(), now), '昨天 23:59:59')
+  assert.equal(formatExactOpenedAt(new Date(2026, 0, 5, 8, 15, 2).getTime(), now), '01-05 08:15:02')
+  assert.equal(formatExactOpenedAt(new Date(2025, 11, 31, 18, 4, 30).getTime(), now), '2025-12-31 18:04:30')
 })
 
 test('pruneClickStats 超出上限淘汰最旧', () => {

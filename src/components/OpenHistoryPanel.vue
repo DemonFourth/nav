@@ -3,6 +3,7 @@
     <div class="open-history-bar">
       <span class="open-history-bar-text">
         最近打开 · 共 <strong>{{ total }}</strong> 条<template v-if="trackedCount"> · {{ trackedCount }} 个书签</template>
+        <span class="open-history-bar-policy">· 只记录最近 {{ maxEntries }} 次打开</span>
       </span>
       <span class="open-history-bar-actions">
         <button v-if="total" type="button" class="open-history-clear" @click="handleClear">清空历史</button>
@@ -52,11 +53,14 @@ import { getIconUrl, handleIconError } from '../composables/useIcon'
 import { useOpenHistory } from '../composables/useOpenHistory'
 import { recordBookmarkOpen } from '../composables/useBookmarkOpen'
 import { useIncrementalRender } from '../composables/useIncrementalRender'
+import { OPEN_HISTORY_MAX_ENTRIES } from '../utils/openHistory'
 
 const props = defineProps({
   bookmarks: { type: Array, default: () => [] }
 })
 const emit = defineEmits(['close'])
+
+const maxEntries = OPEN_HISTORY_MAX_ENTRIES
 
 const { groups, clearHistory } = useOpenHistory()
 const confirmDialog = ref(null)
@@ -144,6 +148,11 @@ const handleClear = async () => {
 .open-history-bar strong {
   color: var(--nav-primary);
   font-variant-numeric: tabular-nums;
+}
+
+.open-history-bar-policy {
+  margin-left: 4px;
+  opacity: 0.75;
 }
 
 .open-history-bar-actions {
