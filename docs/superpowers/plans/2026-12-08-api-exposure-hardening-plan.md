@@ -800,7 +800,7 @@ git commit -m "hardening(6/9): 图标代理限制书签域名、私网地址与�
 - Modify: `functions/api/categories/index.js:14`
 - Modify: `functions/api/bootstrap.js:23`
 - Modify: `src/composables/useSettings.js:11`
-- Modify: `docs/superpowers/specs/2026-12-08-api-exposure-hardening-design.md`（修正 search.js 不适用）
+- Modify: `docs/superpowers/specs/2026-12-08-api-exposure-hardening-design.md`（补充 search.js 按登录态过滤的说明）
 
 **Interfaces:**
 - 无新增接口；仅把缺省判定从 `!== 'false'` 改为 `=== 'true'`
@@ -836,7 +836,7 @@ const publicMode = ref(localStorage.getItem('publicMode') === 'true')
 在 spec 的 5.7 节「涉及」列表后补一行：
 
 ```md
-注：`bookmarks/search.js` 不在此列——该接口本身要求登录；若改用同一缺省，会导致登录用户搜索时看不到私密书签。
+注：`bookmarks/search.js` 只按登录态过滤（`!isAuthenticated`），不再读取 `publicMode`。该接口本身要求登录；若沿用缺省私有判定，会让登录用户在缺省配置下搜索不到自己的私密书签。
 ```
 
 - [ ] **Step 4: 构建**
@@ -1095,4 +1095,4 @@ curl -s $BASE/api/bookmarks | head -c 120
 
 - Spec 覆盖：5.1→Task 4；5.2→Task 3；5.3→Task 5；5.4→Task 6；5.5→Task 2；5.6→Task 8；5.7→Task 7；运维前置→部署检查；验收标准→发布后验证矩阵。
 - 类型一致性：`buildHiddenCategoryIds` / `loadHiddenCategoryIds` / `filterVisibleRows` 在 Task 1 定义，Task 2 与 Task 6 按同名同参调用。
-- 已知偏差：spec 5.7 原列出 `bookmarks/search.js`，已确认该接口必须登录、改缺省会误伤登录用户，Task 7 中明确不修改并在 spec 补注。
+- 已知偏差：spec 5.7 原列出 `bookmarks/search.js` 需要改缺省；复核发现该接口必须登录，改缺省会让登录用户在缺省配置下搜不到私密书签，因此最终改为**删除 publicMode 读取、只按登录态过滤**（commit 39cc195），并在 spec 补注。
