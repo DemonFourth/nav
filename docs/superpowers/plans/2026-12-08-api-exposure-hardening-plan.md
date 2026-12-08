@@ -540,15 +540,40 @@ Expected: FAIL，实际 error 为「获取失败，请手动输入」
   '/api/fetch-metadata',
 ```
 
-- [ ] **Step 3: 前端 401 分支**
+- [ ] **Step 3: 前端 401 分支与认证头**
 
-在 `src/utils/pageMetadata.js` 的 `const response = await fetch(...)` 之后增加：
+该文件直连 `fetch`，不会自动带认证头；去掉公开名单后必须自行附加 token。在 `src/utils/pageMetadata.js` 增加：
+
+```js
+function getAuthHeaders() {
+  try {
+    if (typeof localStorage === 'undefined') return {}
+    const token = localStorage.getItem('authToken')
+    return token ? { Authorization: `Bearer ${token}` } : {}
+  } catch {
+    return {}
+  }
+}
+```
+
+并把请求改为：
+
+```js
+    const response = await fetch(`/api/fetch-metadata?url=${encodeURIComponent(url)}`, {
+      signal: controller.signal,
+      headers: getAuthHeaders()
+    })
+```
+
+在 fetch 之后增加 401 分支：
 
 ```js
     if (response.status === 401) {
       return { success: false, error: '登录已过期，请先登录' }
     }
 ```
+
+配套测试（追加到 `tests/page-metadata.test.js`）：有 token 时断言请求头为 `Bearer <token>`；无 token 时断言不携带 `Authorization` 且 401 返回登录提示。
 
 - [ ] **Step 4: 运行测试确认通过**
 
