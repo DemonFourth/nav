@@ -1,21 +1,41 @@
+// 未登录访客可见的外观类设置；其余键（ai_ / activeSettingsTab / displayMode 等）需要登录
+export const PUBLIC_SETTINGS_KEYS = new Set([
+  'customTitle',
+  'footerContent',
+  'avatarUrl',
+  'themeMode',
+  'randomWallpaper',
+  'wallpaperApi',
+  'showSearch',
+  'hideEmptyCategories',
+  'publicMode',
+  'enabledSearchEngines',
+  'enabledSearchEnginesPanel'
+]);
+
+// secret_ 键对所有人隐藏；未登录时只保留 PUBLIC_SETTINGS_KEYS
+export function filterSettingsForViewer(rows, isAuthenticated) {
+  const settings = {};
+  for (const row of rows) {
+    if (row.key?.startsWith('secret_')) continue;
+    if (!isAuthenticated && !PUBLIC_SETTINGS_KEYS.has(row.key)) continue;
+    settings[row.key] = row.value;
+  }
+  return settings;
+}
+
 // GET all settings
 export async function onRequestGet(context) {
   const { env } = context;
-  
+
   try {
+    const isAuthenticated = context.data?.auth?.verified === true;
     const { results } = await env.DB.prepare(
       'SELECT key, value FROM settings ORDER BY key'
     ).all();
-    
-    // 转换为对象格式
-    const settings = {};
-    results.forEach(row => {
-      if (row.key?.startsWith('secret_')) {
-        return;
-      }
-      settings[row.key] = row.value;
-    });
-    
+
+    const settings = filterSettingsForViewer(results || [], isAuthenticated);
+
     return new Response(JSON.stringify({
       success: true,
       data: settings
