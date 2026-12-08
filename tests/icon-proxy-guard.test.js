@@ -32,6 +32,12 @@ test('拦截 IPv4 映射 IPv6 地址', () => {
   }
 })
 
+test('拦截带尾点的 localhost 与内网后缀', () => {
+  for (const host of ['localhost.', 'printer.local.', 'db.internal.']) {
+    assert.equal(isBlockedHostname(host), true, host)
+  }
+})
+
 test('只允许 80/443 端口', () => {
   assert.equal(isAllowedPort(new URL('https://example.com/')), true)
   assert.equal(isAllowedPort(new URL('http://example.com:80/')), true)

@@ -22,7 +22,7 @@ function isBlockedIpv6(host) {
 }
 
 export function isBlockedHostname(hostname) {
-  const host = String(hostname || '').toLowerCase().replace(/^\[|\]$/g, '')
+  const host = String(hostname || '').toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '')
   if (!host) return true
   if (host === 'localhost' || BLOCKED_SUFFIXES.some((suffix) => host.endsWith(suffix))) return true
   if (host.startsWith('::ffff:')) return true
@@ -59,7 +59,8 @@ async function getAllowedHosts(env) {
     }
   }
 
-  if (cache) {
+  // 空集合不缓存：DB 一时为空/查询异常恢复后，不该让所有图标在 10 分钟内持续 404
+  if (cache && hosts.size > 0) {
     await cache.put(cacheKey, new Response(JSON.stringify([...hosts]), {
       headers: { 'Cache-Control': 'max-age=600' }
     }))
@@ -189,7 +190,13 @@ export async function onRequestGet(context) {
     return new Response('Not found', { status: 404 })
   }
 
-  const allowedHosts = await getAllowedHosts(context.env)
+  // 白名单取不到（D1 异常 / 缺 env.DB）按「未命中」失败关闭，不冒泡成 500
+  let allowedHosts
+  try {
+    allowedHosts = await getAllowedHosts(context.env)
+  } catch {
+    return new Response('Not found', { status: 404 })
+  }
   if (!allowedHosts.has(parsed.hostname.toLowerCase())) {
     return new Response('Not found', { status: 404 })
   }
@@ -205,7 +212,13 @@ export async function onRequestGet(context) {
     return new Response('Icon not found', { status: 404 })
   }
 
-  const body = await readCappedBody(iconResponse, MAX_ICON_BYTES)
+  // 读取中途断流（reset）同样按「取不到图标」处理
+  let body
+  try {
+    body = await readCappedBody(iconResponse, MAX_ICON_BYTES)
+  } catch {
+    body = null
+  }
   if (!body) {
     return new Response('Icon not found', { status: 404 })
   }
