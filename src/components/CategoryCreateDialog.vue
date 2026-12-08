@@ -66,6 +66,10 @@ const nameInput = ref(null)
 
 const parentOptions = computed(() => buildParentOptions(props.categories))
 
+const selectedParent = computed(() =>
+  props.categories.find((cat) => cat.id === parentId.value) || null
+)
+
 const handleClose = () => {
   emit('close')
 }
@@ -73,7 +77,11 @@ const handleClose = () => {
 const handleConfirm = () => {
   const trimmedName = name.value.trim()
   if (!trimmedName || props.saving) return
-  emit('confirm', { name: trimmedName, parentId: parentId.value })
+  emit('confirm', {
+    name: trimmedName,
+    parentId: parentId.value,
+    isPrivate: !!selectedParent.value?.is_private
+  })
 }
 
 watch(() => props.show, (visible) => {

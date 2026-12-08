@@ -625,12 +625,12 @@ const closeCreateDialog = () => {
   showCreateDialog.value = false
 }
 
-const handleConfirmCreate = async ({ name, parentId }) => {
+const handleConfirmCreate = async ({ name, parentId, isPrivate }) => {
   if (createSaving.value) return
   if (!requireAuth()) return
   createSaving.value = true
   try {
-    const result = await addCategory(name, parentId)
+    const result = await addCategory(name, parentId, isPrivate)
     if (result.success) {
       showCreateDialog.value = false
       toastSuccess('已创建分类')

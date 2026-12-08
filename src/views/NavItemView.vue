@@ -834,10 +834,10 @@ const handleMoveConfirm = async ({ parentId }) => {
   }
 }
 
-const handleConfirmCreateCategory = async ({ name, parentId }) => {
+const handleConfirmCreateCategory = async ({ name, parentId, isPrivate }) => {
   categorySaving.value = true
   try {
-    const result = await addCategory(name, parentId)
+    const result = await addCategory(name, parentId, isPrivate)
     if (result.success) {
       showCreateCategory.value = false
       toastSuccess('分类已创建')

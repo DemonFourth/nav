@@ -364,13 +364,14 @@ const open = (bookmark = null, options = {}) => {
     isEdit.value = false
     editId.value = null
     const presetCategoryId = options.categoryId ?? categories.value[0]?.id ?? ''
+    const presetCategory = categories.value.find((cat) => cat.id === presetCategoryId)
     form.value = {
       name: '',
       url: '',
       description: '',
       icon: '',
       category_id: presetCategoryId,
-      is_private: false,
+      is_private: !!presetCategory?.is_private,
       tags: '',
       notes: ''
     }

@@ -474,10 +474,10 @@ const open = (bookmark, options = {}) => {
     form.name = ''
     form.url = ''
     form.category_id = options.categoryId ?? ''
+    form.is_private = !!props.categoryOptions.find((cat) => cat.id === form.category_id)?.is_private
     form.description = ''
     form.tags = ''
     form.notes = ''
-    form.is_private = false
     form.icon = ''
     tagItems.value = []
   }
