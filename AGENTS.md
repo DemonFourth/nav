@@ -139,9 +139,10 @@ src/
 - `/api/settings` 匿名只返回外观白名单（`PUBLIC_SETTINGS_KEYS`），AI 配置与偏好仅登录可见；
 - `/api/ai/status` 匿名只返回 `{ success, enabled }`；
 - `/api/fetch-metadata` 要求登录；
-- `/api/icon-proxy` 只允许公开书签中出现过的域名，拒绝字面私网地址与非 80/443 端口，响应上限 512KB；
+- `/api/icon-proxy` 只允许公开书签中出现过的域名，拒绝字面私网地址与非 80/443 端口，响应上限 512KB，同时校验解析出的图标地址与每一跳重定向（拒绝私网/非 80·443）；
 - 分类可见性：书签可见 = 自身非私密且所有祖先分类非私密（`functions/api/_visibility.js`）；
 - `publicMode` 缺省为私有：数据库无该配置行时不公开。上线新环境前必须先写入 `publicMode='true'` 才允许公开浏览。
+- 私密模式下，匿名 `?url=` 查重返回空，图标代理白名单返回空集（404）。
 
 ### 性能优化
 - 使用 `computed()` 处理派生状态

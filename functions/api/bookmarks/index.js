@@ -11,9 +11,24 @@ export async function onRequestGet(context) {
 
     const hiddenCategoryIds = isAuthenticated ? null : await loadHiddenCategoryIds(env.DB);
 
+    // 获取 publicMode 设置（缺省私有）
+    const publicModeSetting = await env.DB.prepare(
+      'SELECT value FROM settings WHERE key = ?'
+    ).bind('publicMode').first();
+
+    const publicMode = publicModeSetting?.value === 'true';
+
     // URL 查重（与 POST 创建时的判定条件一致：忽略 http/https、www.、任意路径尾部斜杠）
     const exactUrl = new URL(request.url).searchParams.get('url');
     if (exactUrl !== null) {
+      // 私密模式下匿名不能通过查重探测书签是否存在
+      if (!publicMode && !isAuthenticated) {
+        return new Response(JSON.stringify({ data: [], exactUrl: true }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' }
+        });
+      }
+
       const variants = getUrlComparisonVariants(exactUrl);
       let existing = null;
 
@@ -44,13 +59,6 @@ export async function onRequestGet(context) {
         headers: { 'Content-Type': 'application/json' }
       });
     }
-    
-    // 获取 publicMode 设置
-    const publicModeSetting = await env.DB.prepare(
-      'SELECT value FROM settings WHERE key = ?'
-    ).bind('publicMode').first();
-    
-    const publicMode = publicModeSetting?.value === 'true';
     
     // 如果是非公开模式且未登录，返回空数组
     if (!publicMode && !isAuthenticated) {

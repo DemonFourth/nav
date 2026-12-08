@@ -100,6 +100,8 @@ publicMode, enabledSearchEngines, enabledSearchEnginesPanel
 3. host 必须属于「匿名可见书签的 host 集合」（与 5.5 同一可见性口径）；集合用 Cache API 缓存 10 分钟，未命中时查库重建。
 4. 图标响应 ≤ 512KB：优先 `Content-Length`，缺失时流式计数，超限中止。
 
+解析出的最终图标地址与每一跳重定向都要过 `isSafeTargetUrl`（scheme/私网/端口）；私密模式（`publicMode !== 'true'`）下白名单直接为空。
+
 失败统一返回 404，不暴露具体原因；保留现有 24 小时缓存。
 
 已知取舍：白名单仅含公开书签域名，**私密书签不会使用自建代理**（回退到 favicon.im 等其它源）；该图标源默认关闭，影响可控。Workers 对 DNS 解析到内网地址的请求本身会被平台拦截，此处只处理字面 IP。
@@ -120,6 +122,8 @@ publicMode, enabledSearchEngines, enabledSearchEnginesPanel
 | `GET /api/categories` | 过滤不可见分类（含私密分类的整棵子树） |
 | `GET /api/bootstrap` | 分类同样过滤；标签只从可见书签聚合；路径构建使用过滤后的分类，避免泄露私密祖先名称 |
 
+匿名 `?url=` 查重在 `publicMode` 判定之后执行，非公开模式返回空。
+
 实现：新增 `functions/api/_visibility.js`：
 
 - `loadCategoryIndex(db)`：一次查询全部分类（含私密）；
@@ -139,6 +143,7 @@ publicMode, enabledSearchEngines, enabledSearchEnginesPanel
 ### 5.7 `publicMode` fail-closed
 
 - 后端统一改为「缺省私有」：`value === 'true'` 才公开。涉及 `bookmarks/index.js`、`categories/index.js`、`bootstrap.js`。
+- 匿名 `?url=` 查重在 `publicMode` 判定之后执行，非公开模式返回空（避免用查重探测书签是否存在）。
 注：`bookmarks/search.js` 只按登录态过滤（`!isAuthenticated`），不再读取 `publicMode`。该接口本身要求登录，若沿用「私有缺省」判定，会让登录用户在缺省配置下搜索不到自己的私密书签。
 - 前端 `useSettings` 初始值同步改为 `localStorage.getItem('publicMode') === 'true'`。
 - **上线顺序（硬性）**：

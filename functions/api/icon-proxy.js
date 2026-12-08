@@ -46,6 +46,13 @@ export function isSafeTargetUrl(url) {
 
 // 仅允许公开可见书签里出现过的域名（含私密分类后代过滤），结果缓存 10 分钟
 async function getAllowedHosts(env) {
+  // 私密模式下匿名不该拿到任何域名集合，否则白名单本身就是书签存在性的侧信道。
+  // 放在缓存之前：缓存 10 分钟内切换模式也要立刻关闭。
+  const modeSetting = await env.DB.prepare(
+    'SELECT value FROM settings WHERE key = ?'
+  ).bind('publicMode').first()
+  if (modeSetting?.value !== 'true') return new Set()
+
   const cache = typeof caches !== 'undefined' ? caches.default : null
   const cacheKey = new Request(HOSTS_CACHE_URL)
   if (cache) {
@@ -61,7 +68,7 @@ async function getAllowedHosts(env) {
   for (const row of results || []) {
     if (hiddenIds.has(row.category_id)) continue
     try {
-      hosts.add(new URL(row.url).hostname.toLowerCase())
+      hosts.add(new URL(row.url).hostname.toLowerCase().replace(/\.$/, ''))
     } catch {
       // 无效 URL 跳过
     }
@@ -241,7 +248,8 @@ export async function onRequestGet(context) {
   } catch {
     return new Response('Not found', { status: 404 })
   }
-  if (!allowedHosts.has(parsed.hostname.toLowerCase())) {
+  const host = parsed.hostname.toLowerCase().replace(/\.$/, '')
+  if (!allowedHosts.has(host)) {
     return new Response('Not found', { status: 404 })
   }
 
