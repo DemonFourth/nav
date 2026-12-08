@@ -1,6 +1,7 @@
 import { ref, watch } from 'vue'
 import { useAuth } from './useAuth'
 import { fetchSettingsShared } from '../utils/settingsFetch'
+import { notifySettingsSaveFailure } from '../utils/settingsSaveFeedback'
 
 const SEARCH_ENGINES = [
   {
@@ -74,16 +75,15 @@ watch(enabledEngines, async (newValue) => {
 
   if (!isAuthedForEngines.value) return
   try {
-    await apiRequestForEngines('/api/settings', {
+    const response = await apiRequestForEngines('/api/settings', {
       method: 'POST',
       body: JSON.stringify({
         settings: { enabledSearchEngines: serialized }
       })
     })
+    if (!response.ok) throw new Error(`HTTP ${response.status}`)
   } catch (error) {
-    if (error.message !== 'Token expired') {
-      console.error('Failed to save search engines settings:', error)
-    }
+    notifySettingsSaveFailure(error)
   }
 }, { deep: true })
 
@@ -127,16 +127,15 @@ export function useSearchEngines() {
 
     if (isAuthenticated.value) {
       try {
-        await apiRequest('/api/settings', {
+        const response = await apiRequest('/api/settings', {
           method: 'POST',
           body: JSON.stringify({
             settings: { enabledSearchEnginesPanel: String(enabledSearchEnginesPanel.value) }
           })
         })
+        if (!response.ok) throw new Error(`HTTP ${response.status}`)
       } catch (error) {
-        if (error.message !== 'Token expired') {
-          console.error('Failed to save search engines panel settings:', error)
-        }
+        notifySettingsSaveFailure(error)
       }
     }
   }

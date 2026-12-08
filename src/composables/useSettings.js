@@ -2,6 +2,7 @@ import { ref, watch } from 'vue'
 import { useAuth } from './useAuth'
 import { useToast } from './useToast'
 import { fetchSettingsShared, invalidateSettingsFetch } from '../utils/settingsFetch'
+import { notifySettingsSaveFailure, notifySettingsLocalOnly } from '../utils/settingsSaveFeedback'
 
 const showSearch = ref(localStorage.getItem('showSearch') !== 'false')
 const hideEmptyCategories = ref(localStorage.getItem('hideEmptyCategories') === 'true')
@@ -116,23 +117,29 @@ export function useSettings() {
     }
   }
 
-  // 保存设置到数据库
-  const saveSettingsToDB = async (settings) => {
-    if (!isAuthenticated.value) return
-
+  // 统一写库：HTTP 非 2xx 也按失败处理并提示
+  const postSettingsToDB = async (settings) => {
     try {
-      await apiRequest('/api/settings', {
+      const response = await apiRequest('/api/settings', {
         method: 'POST',
         body: JSON.stringify({ settings })
       })
-      invalidateSettingsFetch()
+      if (!response.ok) throw new Error(`HTTP ${response.status}`)
+      return true
     } catch (error) {
-      if (error.message === 'Token expired') {
-        console.warn('Token expired, settings not saved to database')
-        // apiRequest 已经自动调用了 logout()，这里不需要额外处理
-      } else {
-        console.error('Failed to save settings to database:', error)
-      }
+      notifySettingsSaveFailure(error)
+      return false
+    }
+  }
+
+  // 保存设置到数据库
+  const saveSettingsToDB = async (settings) => {
+    if (!isAuthenticated.value) {
+      notifySettingsLocalOnly()
+      return
+    }
+    if (await postSettingsToDB(settings)) {
+      invalidateSettingsFetch()
     }
   }
 
@@ -446,149 +453,52 @@ export function useSettings() {
     document.body.classList.remove('has-wallpaper')
   }
 
-  watch(showSearch, async (newValue) => {
-    if (!isLoadingFromDB.value) {
-      localStorage.setItem('showSearch', newValue.toString())
-      if (isAuthenticated.value) {
-        try {
-          await apiRequest('/api/settings', {
-            method: 'POST',
-            body: JSON.stringify({ settings: { showSearch: newValue.toString() } })
-          })
-        } catch (error) {
-          if (error.message === 'Token expired') {
-            console.warn('Token expired, showSearch not saved to database')
-          }
-        }
-      }
-    }
+  watch(showSearch, (newValue) => {
+    if (isLoadingFromDB.value) return
+    localStorage.setItem('showSearch', newValue.toString())
+    if (isAuthenticated.value) postSettingsToDB({ showSearch: newValue.toString() })
   })
 
-  watch(hideEmptyCategories, async (newValue) => {
-    if (!isLoadingFromDB.value) {
-      localStorage.setItem('hideEmptyCategories', newValue.toString())
-      if (isAuthenticated.value) {
-        try {
-          await apiRequest('/api/settings', {
-            method: 'POST',
-            body: JSON.stringify({ settings: { hideEmptyCategories: newValue.toString() } })
-          })
-        } catch (error) {
-          if (error.message === 'Token expired') {
-            console.warn('Token expired, hideEmptyCategories not saved to database')
-          }
-        }
-      }
-    }
+  watch(hideEmptyCategories, (newValue) => {
+    if (isLoadingFromDB.value) return
+    localStorage.setItem('hideEmptyCategories', newValue.toString())
+    if (isAuthenticated.value) postSettingsToDB({ hideEmptyCategories: newValue.toString() })
   })
 
-  watch(customTitle, async (newValue) => {
-    if (!isLoadingFromDB.value) {
-      localStorage.setItem('customTitle', newValue)
-      // 如果已登录，保存到数据库
-      if (isAuthenticated.value) {
-        try {
-          await apiRequest('/api/settings', {
-            method: 'POST',
-            body: JSON.stringify({ settings: { customTitle: newValue } })
-          })
-        } catch (error) {
-          if (error.message === 'Token expired') {
-            console.warn('Token expired, customTitle not saved to database')
-          }
-        }
-      }
-    }
+  watch(customTitle, (newValue) => {
+    if (isLoadingFromDB.value) return
+    localStorage.setItem('customTitle', newValue)
+    if (isAuthenticated.value) postSettingsToDB({ customTitle: newValue })
   })
 
-  watch(footerContent, async (newValue) => {
-    if (!isLoadingFromDB.value) {
-      localStorage.setItem('footerContent', newValue)
-      if (isAuthenticated.value) {
-        try {
-          await apiRequest('/api/settings', {
-            method: 'POST',
-            body: JSON.stringify({ settings: { footerContent: newValue } })
-          })
-        } catch (error) {
-          if (error.message === 'Token expired') {
-            console.warn('Token expired, footerContent not saved to database')
-          }
-        }
-      }
-    }
+  watch(footerContent, (newValue) => {
+    if (isLoadingFromDB.value) return
+    localStorage.setItem('footerContent', newValue)
+    if (isAuthenticated.value) postSettingsToDB({ footerContent: newValue })
   })
 
-  watch(activeSettingsTab, async (newValue) => {
-    if (!isLoadingFromDB.value) {
-      localStorage.setItem('activeSettingsTab', newValue)
-      if (isAuthenticated.value) {
-        try {
-          await apiRequest('/api/settings', {
-            method: 'POST',
-            body: JSON.stringify({ settings: { activeSettingsTab: newValue } })
-          })
-        } catch (error) {
-          if (error.message === 'Token expired') {
-            console.warn('Token expired, activeSettingsTab not saved to database')
-          }
-        }
-      }
-    }
+  watch(activeSettingsTab, (newValue) => {
+    if (isLoadingFromDB.value) return
+    localStorage.setItem('activeSettingsTab', newValue)
+    if (isAuthenticated.value) postSettingsToDB({ activeSettingsTab: newValue })
   })
 
-  watch(publicMode, async (newValue) => {
-    if (!isLoadingFromDB.value) {
-      localStorage.setItem('publicMode', newValue.toString())
-      if (isAuthenticated.value) {
-        try {
-          await apiRequest('/api/settings', {
-            method: 'POST',
-            body: JSON.stringify({ settings: { publicMode: newValue.toString() } })
-          })
-        } catch (error) {
-          if (error.message === 'Token expired') {
-            console.warn('Token expired, publicMode not saved to database')
-          }
-        }
-      }
-    }
+  watch(publicMode, (newValue) => {
+    if (isLoadingFromDB.value) return
+    localStorage.setItem('publicMode', newValue.toString())
+    if (isAuthenticated.value) postSettingsToDB({ publicMode: newValue.toString() })
   })
 
-  watch(randomWallpaper, async (newValue) => {
-    if (!isLoadingFromDB.value) {
-      localStorage.setItem('randomWallpaper', newValue.toString())
-      if (isAuthenticated.value) {
-        try {
-          await apiRequest('/api/settings', {
-            method: 'POST',
-            body: JSON.stringify({ settings: { randomWallpaper: newValue.toString() } })
-          })
-        } catch (error) {
-          if (error.message === 'Token expired') {
-            console.warn('Token expired, randomWallpaper not saved to database')
-          }
-        }
-      }
-    }
+  watch(randomWallpaper, (newValue) => {
+    if (isLoadingFromDB.value) return
+    localStorage.setItem('randomWallpaper', newValue.toString())
+    if (isAuthenticated.value) postSettingsToDB({ randomWallpaper: newValue.toString() })
   })
 
-  watch(wallpaperApi, async (newValue) => {
-    if (!isLoadingFromDB.value) {
-      localStorage.setItem('wallpaperApi', newValue)
-      if (isAuthenticated.value) {
-        try {
-          await apiRequest('/api/settings', {
-            method: 'POST',
-            body: JSON.stringify({ settings: { wallpaperApi: newValue } })
-          })
-        } catch (error) {
-          if (error.message === 'Token expired') {
-            console.warn('Token expired, wallpaperApi not saved to database')
-          }
-        }
-      }
-    }
+  watch(wallpaperApi, (newValue) => {
+    if (isLoadingFromDB.value) return
+    localStorage.setItem('wallpaperApi', newValue)
+    if (isAuthenticated.value) postSettingsToDB({ wallpaperApi: newValue })
   })
 
   watch(navWallpaper, (newValue) => {
@@ -597,22 +507,10 @@ export function useSettings() {
     }
   })
 
-  watch(avatarUrl, async (newValue) => {
-    if (!isLoadingFromDB.value) {
-      localStorage.setItem('avatarUrl', newValue)
-      if (isAuthenticated.value) {
-        try {
-          await apiRequest('/api/settings', {
-            method: 'POST',
-            body: JSON.stringify({ settings: { avatarUrl: newValue } })
-          })
-        } catch (error) {
-          if (error.message === 'Token expired') {
-            console.warn('Token expired, avatarUrl not saved to database')
-          }
-        }
-      }
-    }
+  watch(avatarUrl, (newValue) => {
+    if (isLoadingFromDB.value) return
+    localStorage.setItem('avatarUrl', newValue)
+    if (isAuthenticated.value) postSettingsToDB({ avatarUrl: newValue })
   })
 
   watch(displayMode, async (newValue) => {

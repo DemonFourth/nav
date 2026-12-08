@@ -1,6 +1,7 @@
 import { ref, watch } from 'vue'
 import { useAuth } from './useAuth'
 import { fetchSettingsShared } from '../utils/settingsFetch'
+import { notifySettingsSaveFailure } from '../utils/settingsSaveFeedback'
 
 // 支持三种主题模式：light, dark, system
 const themeMode = ref(localStorage.getItem('themeMode') || 'system')
@@ -34,7 +35,7 @@ export function useTheme() {
     if (!isAuthenticated.value) return
 
     try {
-      await apiRequest('/api/settings', {
+      const response = await apiRequest('/api/settings', {
         method: 'POST',
         body: JSON.stringify({
           settings: {
@@ -42,12 +43,9 @@ export function useTheme() {
           }
         })
       })
+      if (!response.ok) throw new Error(`HTTP ${response.status}`)
     } catch (error) {
-      if (error.message === 'Token expired') {
-        console.warn('Token expired, theme not saved to database')
-      } else {
-        console.error('Failed to save theme to database:', error)
-      }
+      notifySettingsSaveFailure(error)
     }
   }
 
