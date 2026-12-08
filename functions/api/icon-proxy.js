@@ -36,6 +36,14 @@ export function isAllowedPort(url) {
   return url.port === '80' || url.port === '443'
 }
 
+// 出站目标统一校验：http/https + 非字面私网 + 仅 80/443
+export function isSafeTargetUrl(url) {
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return false
+  if (isBlockedHostname(url.hostname)) return false
+  if (!isAllowedPort(url)) return false
+  return true
+}
+
 // 仅允许公开可见书签里出现过的域名（含私密分类后代过滤），结果缓存 10 分钟
 async function getAllowedHosts(env) {
   const cache = typeof caches !== 'undefined' ? caches.default : null
@@ -95,19 +103,42 @@ const REQUEST_HEADERS = {
   'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8',
 }
 
+// 手动跟随重定向：每一跳都要过 isSafeTargetUrl，避免被 302 带去内网
+async function fetchFollowingSafeRedirects(inputUrl, headers, maxRedirects = 3, signal) {
+  let current = inputUrl
+  for (let hop = 0; hop <= maxRedirects; hop++) {
+    const response = await fetch(current, { headers, redirect: 'manual', signal })
+    if (response.status >= 300 && response.status < 400) {
+      const location = response.headers.get('Location')
+      if (!location) return null
+      let next
+      try {
+        next = new URL(location, current)
+      } catch {
+        return null
+      }
+      if (!isSafeTargetUrl(next)) return null
+      current = next.toString()
+      continue
+    }
+    return response
+  }
+  return null
+}
+
 async function fetchFavicon(targetUrl) {
   try {
     const controller = new AbortController()
     const timeoutId = setTimeout(() => controller.abort(), 5000)
 
-    const response = await fetch(targetUrl, {
-      headers: REQUEST_HEADERS,
-      redirect: 'follow',
-      signal: controller.signal,
-    })
-    clearTimeout(timeoutId)
+    let response
+    try {
+      response = await fetchFollowingSafeRedirects(targetUrl, REQUEST_HEADERS, 3, controller.signal)
+    } finally {
+      clearTimeout(timeoutId)
+    }
 
-    if (!response.ok) throw new Error('Site unreachable')
+    if (!response?.ok) throw new Error('Site unreachable')
 
     let iconUrl = null
 
@@ -150,14 +181,27 @@ async function fetchFavicon(targetUrl) {
 
     let finalUrl
     if (iconUrl) {
-      finalUrl = new URL(iconUrl, targetUrl).toString()
+      // 站点可以把 <link rel=icon href> 指向任意地址，必须再校验一次
+      try {
+        finalUrl = new URL(iconUrl, targetUrl).toString()
+      } catch {
+        return null
+      }
     } else {
       finalUrl = new URL('/favicon.ico', targetUrl).toString()
     }
 
-    const iconResponse = await fetch(finalUrl, { headers: REQUEST_HEADERS })
+    let finalParsed
+    try {
+      finalParsed = new URL(finalUrl)
+    } catch {
+      return null
+    }
+    if (!isSafeTargetUrl(finalParsed)) return null
 
-    if (iconResponse.ok && iconResponse.headers.get('content-type')?.includes('image')) {
+    const iconResponse = await fetchFollowingSafeRedirects(finalUrl, REQUEST_HEADERS)
+
+    if (iconResponse?.ok && iconResponse.headers.get('content-type')?.includes('image')) {
       return iconResponse
     }
   } catch (e) {
