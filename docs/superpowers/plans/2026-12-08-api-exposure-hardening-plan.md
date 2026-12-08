@@ -1028,6 +1028,14 @@ git commit -m "hardening(9/9): 补充 API 公开面文档与 test:api 脚本"
   - 未绑定：绑定 KV，或添加 Cloudflare 速率限制规则（`/api/login`，10 次/分/IP）。
 - [ ] 2. 写入公开模式（在部署 Task 7 之前）：
 
+新环境也可直接运行幂等 seed（不覆盖已有 `false`）：
+
+```bash
+npm run db:seed:public:remote
+```
+
+或在已登录页面调用一次 POST：
+
 ```bash
 curl -s -X POST https://nav.bookmark.de5.net/api/settings \
   -H "Authorization: Bearer $TOKEN" \

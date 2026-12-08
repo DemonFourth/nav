@@ -128,7 +128,7 @@ npm run ext:build:firefox
 - `wallpaperApi`
 - `avatarUrl`
 
-> `publicMode` 只有拨动开关或调用 `POST /api/settings` 才会写库；从未设置过时，2026-12 之前的版本按公开处理，之后按私有处理。上线新环境前需显式写入 `publicMode='true'` 才能公开浏览。
+> `publicMode` 只有拨动开关、调用 `POST /api/settings` 或执行 seed 才会写库；从未设置过时，2026-12 之前的版本按公开处理，之后按私有处理。`db:init:*` 已内置幂等 seed（`migrations/006_seed_public_mode.sql`），已有库可运行 `npm run db:seed:public:remote`（不会覆盖已有的 `false`）。
 
 ### 仅本地存储的设置
 

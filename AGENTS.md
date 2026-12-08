@@ -141,7 +141,7 @@ src/
 - `/api/fetch-metadata` 要求登录；
 - `/api/icon-proxy` 只允许公开书签中出现过的域名，拒绝字面私网地址与非 80/443 端口，响应上限 512KB，同时校验解析出的图标地址与每一跳重定向（拒绝私网/非 80·443）；
 - 分类可见性：书签可见 = 自身非私密且所有祖先分类非私密（`functions/api/_visibility.js`）；
-- `publicMode` 缺省为私有：数据库无该配置行时不公开。上线新环境前必须先写入 `publicMode='true'` 才允许公开浏览。
+- `publicMode` 缺省为私有：数据库无该配置行时不公开。`db:init:local/remote` 会执行 `migrations/006_seed_public_mode.sql` 幂等写入 `publicMode='true'`；已有库可单独运行 `npm run db:seed:public:remote`（不会覆盖已有的 `false`）。
 - 私密模式下，匿名 `?url=` 查重返回空，图标代理白名单返回空集（404）。
 
 ### 性能优化
@@ -1109,6 +1109,9 @@ npm run db:init:local
 
 # 初始化远程数据库
 npm run db:init:remote
+
+# 已有库补写 publicMode='true'（幂等，不覆盖已有的 false）
+npm run db:seed:public:remote
 
 # 在远程运行迁移
 npm run db:migrate:indexes
