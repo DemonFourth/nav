@@ -188,7 +188,7 @@ import { loadHiddenCategoryIds, filterVisibleRows } from '../_visibility.js';
 在 `const isAuthenticated = ...` 之后增加：
 
 ```js
-    const hiddenCategoryIds = isAuthenticated ? null : await loadHiddenCategoryIds(env);
+    const hiddenCategoryIds = isAuthenticated ? null : await loadHiddenCategoryIds(env.DB);
 ```
 
 在 `?url=` 分支的 `existing` 查询之后增加：
