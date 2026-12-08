@@ -123,10 +123,12 @@ npm run ext:build:firefox
 - `customTitle`
 - `footerContent`
 - `activeSettingsTab`
-- `publicMode`
+- `publicMode`（显式写入；缺省行不存在时按代码缺省处理，2026-12 起缺省为私有）
 - `randomWallpaper`
 - `wallpaperApi`
 - `avatarUrl`
+
+> `publicMode` 只有拨动开关或调用 `POST /api/settings` 才会写库；从未设置过时，2026-12 之前的版本按公开处理，之后按私有处理。上线新环境前需显式写入 `publicMode='true'` 才能公开浏览。
 
 ### 仅本地存储的设置
 

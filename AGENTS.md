@@ -1394,7 +1394,7 @@ const apiKey = env.OPENAI_API_KEY || settings.secret_openai_api_key || ''
 
 | 端点 | 文件 | 方法 | 功能 | 调用 AI？ |
 |------|------|------|------|-----------|
-| `/api/ai/status` | `status.js` | GET | 检查 AI 是否启用 | 否 |
+| `/api/ai/status` | `status.js` | GET | 检查 AI 是否启用（匿名仅返回 `success/enabled`，登录才返回 `source/baseUrl/model`） | 否 |
 | `/api/ai/settings` | `settings.js` | GET | 读取 AI 配置（API key 返回空字符串） | 否 |
 | `/api/ai/settings` | `settings.js` | POST | 保存 AI 配置到 D1 | 否 |
 | `/api/ai/generate-description` | `generate-description.js` | POST | **生成单个书签描述** | 是 |
@@ -1651,7 +1651,8 @@ GET /api/icon-proxy?url=<目标网站完整URL，URL编码>
 
 | 输入 | 行为 |
 |------|------|
-| 有效站点 | 抓取首页 HTML，解析 `apple-touch-icon` → `link[rel~=icon]` → 回退 `/favicon.ico`，返回图片（image/*） |
+| 白名单内且非私网的站点 | 抓取首页 HTML，解析 `apple-touch-icon` → `link[rel~=icon]` → 回退 `/favicon.ico`，返回图片（image/*） |
+| host 不在白名单 / 字面私网地址 / 非 80·443 端口 | 404（不发起出站请求） |
 | 无图标 / 抓取失败 | 返回 404，前端自动回退到下一个图标源 |
 | 缺 `url` 参数 | 返回 400 |
 | 非 http/https scheme | 返回 400（防 SSRF） |
@@ -1662,7 +1663,9 @@ GET /api/icon-proxy?url=<目标网站完整URL，URL编码>
 - **两跳请求**：第一跳抓首页 HTML 解析 link，第二跳抓图标图片，串行执行
 - **缓存**：用 `caches.default` 缓存响应（`Cache-Control: public, max-age=86400, s-maxage=86400`），同一 URL 第二次起命中缓存不再出站
 - **出站超时**：第一跳有 5 秒 `AbortController` 超时
-- **SSRF 防护**：仅允许 http/https scheme
+- **SSRF 防护**：仅允许 http/https；目标 host 必须是**匿名可见书签中出现过的域名**（Cache API 缓存 10 分钟）；拒绝字面私网/回环/链路本地 IPv4 与 IPv6（含 `::ffff:` 映射）、`localhost` / `.local` / `.internal`、非 80/443 端口；解析出的图标地址与每一跳重定向同样依次校验（`redirect: 'manual'` 逐跳验证 Location）
+- **响应上限**：图标正文 ≤512KB，`Content-Length` 超限直接拒绝，流式读取超限中止，均返回 404
+- **私密模式**：`publicMode !== 'true'` 时白名单直接为空，匿名一律 404
 
 ### 前端接入
 
@@ -1676,11 +1679,14 @@ GET /api/icon-proxy?url=<目标网站完整URL，URL编码>
 - 该端点出站请求走 Cloudflare 服务器网络：**境外站（github、google 等）CF 可直连，国内站（百度等）CF 访问不稳定**，与本地 dev 环境的网络情况相反
 - 本地 dev 环境下 `functions/` 由 wrangler pages dev 运行，出站走本机网络（google 被墙则抓取失败）
 - 图标命中率不如三方服务的场景，由现有回退链（favicon.im、icon.horse 等）兜底
+- 白名单只含**匿名可见**书签域名：私密书签不会使用自建代理，会回退到其它图标源
 
 ## 网页元数据获取（/api/fetch-metadata）
 
 编辑/新增书签弹窗的「自动获取标题与描述」：后端 `functions/api/fetch-metadata.js`，前端封装 `src/utils/pageMetadata.js`。
 
+- **接口要求登录**：`/api/fetch-metadata` 不在 `PUBLIC_READ_PATHS`，未登录返回 401。前端 `pageMetadata.js` 直连 `fetch` 不会自动带头，因此从 `localStorage.authToken` 读取并附加 `Authorization: Bearer`（带 `typeof localStorage` 守卫，保证 Node 测试可导入）。
+- **401 两类分流**：会话类错误（`Unauthorized` / `Token expired` / `Invalid token` / `Invalid token format`）→「登录已过期，请先登录」；目标网站登录墙的 401 → 透传后端文案「页面需要登录，无法自动获取」。
 - **只读 `</head>` 就停**：标题/描述都在 head 前几 KB。**禁止改回 `await response.text()` 整页读取**——大页面/限速站（如 tophub.today 首页 1.29MB、约 18KB/s）整页下完要 14s 以上，会先撞 10s 超时而失败。
 - 流式读取上限 256KB；命中 `</head>` 立即 `reader.cancel()`，剩余页面不再下载。
 - 超时：后端 10s（`AbortSignal.timeout`），前端 15s 兜底并提示「获取超时」。
