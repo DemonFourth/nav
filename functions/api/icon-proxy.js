@@ -25,6 +25,7 @@ export function isBlockedHostname(hostname) {
   const host = String(hostname || '').toLowerCase().replace(/^\[|\]$/g, '')
   if (!host) return true
   if (host === 'localhost' || BLOCKED_SUFFIXES.some((suffix) => host.endsWith(suffix))) return true
+  if (host.startsWith('::ffff:')) return true
   if (host.includes(':')) return isBlockedIpv6(host)
   if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host)) return isBlockedIpv4(host)
   return false

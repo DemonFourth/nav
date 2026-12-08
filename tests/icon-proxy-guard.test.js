@@ -26,6 +26,12 @@ test('放行公网域名', () => {
   }
 })
 
+test('拦截 IPv4 映射 IPv6 地址', () => {
+  for (const host of ['[::ffff:127.0.0.1]', '::ffff:10.0.0.5', '::ffff:192.168.1.1']) {
+    assert.equal(isBlockedHostname(host), true, host)
+  }
+})
+
 test('只允许 80/443 端口', () => {
   assert.equal(isAllowedPort(new URL('https://example.com/')), true)
   assert.equal(isAllowedPort(new URL('http://example.com:80/')), true)
