@@ -1,4 +1,93 @@
 // GET /api/icon-proxy?url=<目标网站完整URL>
+import { loadHiddenCategoryIds } from './_visibility.js'
+
+const BLOCKED_SUFFIXES = ['.local', '.internal']
+const HOSTS_CACHE_URL = 'https://nav.internal/icon-proxy-allowed-hosts'
+const MAX_ICON_BYTES = 512 * 1024
+
+function isBlockedIpv4(host) {
+  const parts = host.split('.').map(Number)
+  if (parts.some((n) => Number.isNaN(n) || n > 255)) return true
+  const [a, b] = parts
+  return a === 0 || a === 10 || a === 127 ||
+    (a === 169 && b === 254) ||
+    (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && b === 168)
+}
+
+function isBlockedIpv6(host) {
+  return host === '::' || host === '::1' ||
+    host.startsWith('fc') || host.startsWith('fd') ||
+    /^fe[89ab]/.test(host)
+}
+
+export function isBlockedHostname(hostname) {
+  const host = String(hostname || '').toLowerCase().replace(/^\[|\]$/g, '')
+  if (!host) return true
+  if (host === 'localhost' || BLOCKED_SUFFIXES.some((suffix) => host.endsWith(suffix))) return true
+  if (host.includes(':')) return isBlockedIpv6(host)
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host)) return isBlockedIpv4(host)
+  return false
+}
+
+export function isAllowedPort(url) {
+  if (!url.port) return true
+  return url.port === '80' || url.port === '443'
+}
+
+// 仅允许公开可见书签里出现过的域名（含私密分类后代过滤），结果缓存 10 分钟
+async function getAllowedHosts(env) {
+  const cache = typeof caches !== 'undefined' ? caches.default : null
+  const cacheKey = new Request(HOSTS_CACHE_URL)
+  if (cache) {
+    const hit = await cache.match(cacheKey)
+    if (hit) return new Set(await hit.json())
+  }
+
+  const { results } = await env.DB.prepare(
+    'SELECT url, category_id FROM bookmarks WHERE is_private = 0'
+  ).all()
+  const hiddenIds = await loadHiddenCategoryIds(env.DB)
+  const hosts = new Set()
+  for (const row of results || []) {
+    if (hiddenIds.has(row.category_id)) continue
+    try {
+      hosts.add(new URL(row.url).hostname.toLowerCase())
+    } catch {
+      // 无效 URL 跳过
+    }
+  }
+
+  if (cache) {
+    await cache.put(cacheKey, new Response(JSON.stringify([...hosts]), {
+      headers: { 'Cache-Control': 'max-age=600' }
+    }))
+  }
+  return hosts
+}
+
+// 读取上限内的响应体；超限返回 null，由调用方按「取不到图标」处理
+async function readCappedBody(response, maxBytes) {
+  const declared = Number(response.headers.get('content-length') || 0)
+  if (declared > maxBytes) return null
+  if (!response.body) return null
+
+  const reader = response.body.getReader()
+  const chunks = []
+  let total = 0
+  while (true) {
+    const { done, value } = await reader.read()
+    if (done) break
+    total += value.byteLength
+    if (total > maxBytes) {
+      try { await reader.cancel() } catch {}
+      return null
+    }
+    chunks.push(value)
+  }
+  return new Blob(chunks, { type: response.headers.get('content-type') || 'image/x-icon' })
+}
+
 const REQUEST_HEADERS = {
   'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
   'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8',
@@ -95,6 +184,15 @@ export async function onRequestGet(context) {
     return new Response('Invalid scheme', { status: 400 })
   }
 
+  if (isBlockedHostname(parsed.hostname) || !isAllowedPort(parsed)) {
+    return new Response('Not found', { status: 404 })
+  }
+
+  const allowedHosts = await getAllowedHosts(context.env)
+  if (!allowedHosts.has(parsed.hostname.toLowerCase())) {
+    return new Response('Not found', { status: 404 })
+  }
+
   // 尝试读缓存
   const cache = caches.default
   const cacheKey = new Request(url.toString(), request)
@@ -106,9 +204,14 @@ export async function onRequestGet(context) {
     return new Response('Icon not found', { status: 404 })
   }
 
-  const response = new Response(iconResponse.body, {
+  const body = await readCappedBody(iconResponse, MAX_ICON_BYTES)
+  if (!body) {
+    return new Response('Icon not found', { status: 404 })
+  }
+
+  const response = new Response(body, {
     headers: {
-      'Content-Type': iconResponse.headers.get('Content-Type') || 'image/x-icon',
+      'Content-Type': body.type || 'image/x-icon',
       'Cache-Control': 'public, max-age=86400, s-maxage=86400',
     },
   })
