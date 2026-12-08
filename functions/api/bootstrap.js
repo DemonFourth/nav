@@ -22,7 +22,7 @@ export async function onRequestGet(context) {
       'SELECT value FROM settings WHERE key = ?'
     ).bind('publicMode').first();
 
-    const publicMode = publicModeSetting?.value !== 'false';
+    const publicMode = publicModeSetting?.value === 'true';
 
     // 非公开模式且未登录：不返回任何数据
     if (!publicMode && !isAuthenticated) {

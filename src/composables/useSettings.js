@@ -8,7 +8,7 @@ const hideEmptyCategories = ref(localStorage.getItem('hideEmptyCategories') === 
 const customTitle = ref(localStorage.getItem('customTitle') || '📚 书签管理')
 const footerContent = ref(localStorage.getItem('footerContent') || '<p>Made with ❤️ using <a href="https://github.com/deerwan/nav" target="_blank">Vue 3 and Cloudflare</a></p>')
 const activeSettingsTab = ref(localStorage.getItem('activeSettingsTab') || 'appearance')
-const publicMode = ref(localStorage.getItem('publicMode') !== 'false')
+const publicMode = ref(localStorage.getItem('publicMode') === 'true')
 const randomWallpaper = ref(localStorage.getItem('randomWallpaper') === 'true')
 const wallpaperApi = ref(localStorage.getItem('wallpaperApi') || '')
 const navCardBlur = ref(Number(localStorage.getItem('navCardBlur') || '0'))
