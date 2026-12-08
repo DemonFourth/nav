@@ -1,5 +1,15 @@
 import { getAIConfig } from './_shared.js'
 
+export function buildStatusPayload(status, isAuthenticated) {
+  const payload = { success: true, enabled: status.enabled };
+  if (isAuthenticated) {
+    payload.source = status.source;
+    payload.baseUrl = status.baseUrl;
+    payload.model = status.model;
+  }
+  return payload;
+}
+
 export async function onRequestGet(context) {
   const { env } = context;
   
@@ -17,14 +27,15 @@ export async function onRequestGet(context) {
     }
     
     const enabled = !!config.apiKey
-    
-    return new Response(JSON.stringify({
-      success: true,
+
+    const isAuthenticated = context.data?.auth?.verified === true;
+
+    return new Response(JSON.stringify(buildStatusPayload({
       enabled,
       source: hasEnvKey ? 'env' : (hasDbKey ? 'db' : 'none'),
       baseUrl: config.baseUrl,
       model: config.model
-    }), {
+    }, isAuthenticated)), {
       status: 200,
       headers: { 'Content-Type': 'application/json' }
     })
