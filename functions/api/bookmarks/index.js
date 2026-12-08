@@ -1,4 +1,5 @@
 import { getUrlComparisonVariants } from './_shared.js';
+import { loadHiddenCategoryIds, filterVisibleRows } from '../_visibility.js';
 
 // GET all bookmarks
 export async function onRequestGet(context) {
@@ -7,6 +8,8 @@ export async function onRequestGet(context) {
   try {
     // 中间件已验签，只读取可信结果
     const isAuthenticated = context.data?.auth?.verified === true;
+
+    const hiddenCategoryIds = isAuthenticated ? null : await loadHiddenCategoryIds(env.DB);
 
     // URL 查重（与 POST 创建时的判定条件一致：忽略 http/https、www.、任意路径尾部斜杠）
     const exactUrl = new URL(request.url).searchParams.get('url');
@@ -27,6 +30,10 @@ export async function onRequestGet(context) {
         duplicateQuery += ` LIMIT 1`;
 
         existing = await env.DB.prepare(duplicateQuery).bind(...variants).first();
+      }
+
+      if (existing && hiddenCategoryIds?.has(existing.category_id)) {
+        existing = null;
       }
 
       return new Response(JSON.stringify({
@@ -67,8 +74,10 @@ export async function onRequestGet(context) {
     query += ` ORDER BY b.category_id, b.position`;
     
     const { results } = await env.DB.prepare(query).all();
+
+    const visibleBookmarks = filterVisibleRows(results || [], hiddenCategoryIds);
     
-    return new Response(JSON.stringify({ data: results }), {
+    return new Response(JSON.stringify({ data: visibleBookmarks }), {
       status: 200,
       headers: { 'Content-Type': 'application/json' }
     });

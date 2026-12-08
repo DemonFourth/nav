@@ -1,3 +1,5 @@
+import { buildHiddenCategoryIds, filterVisibleRows } from '../_visibility.js';
+
 // GET all categories with tree structure
 export async function onRequestGet(context) {
   const { env } = context;
@@ -21,17 +23,14 @@ export async function onRequestGet(context) {
       });
     }
     
-    // 获取所有分类（包含parent_id和depth）
-    // 如果未登录，过滤掉私密分类
-    let query = 'SELECT * FROM categories';
-    if (!isAuthenticated) {
-      query += ' WHERE is_private = 0';
-    }
-    query += ' ORDER BY depth, position';
-    
-    const { results } = await env.DB.prepare(query).all();
-    
-    return new Response(JSON.stringify({ data: results }), {
+    const { results } = await env.DB.prepare(
+      'SELECT * FROM categories ORDER BY depth, position'
+    ).all();
+
+    const hiddenIds = isAuthenticated ? null : buildHiddenCategoryIds(results || []);
+    const data = filterVisibleRows(results || [], hiddenIds, 'id');
+
+    return new Response(JSON.stringify({ data }), {
       status: 200,
       headers: { 'Content-Type': 'application/json' }
     });

@@ -1,5 +1,7 @@
 // 聚合启动数据：分类（含完整路径）+ 去重标签
 // 供浏览器扩展替代「分类 + 全量书签」两次请求，显著减少传输体积
+import { buildHiddenCategoryIds } from './_visibility.js';
+
 export async function onRequestGet(context) {
   const { env } = context;
 
@@ -27,13 +29,10 @@ export async function onRequestGet(context) {
       return json({ categories: [], tags: [], generatedAt: Date.now() });
     }
 
-    const categorySql =
-      'SELECT * FROM categories' +
-      (isAuthenticated ? '' : ' WHERE is_private = 0') +
-      ' ORDER BY depth, position';
+    const categorySql = 'SELECT * FROM categories ORDER BY depth, position';
 
     const tagSql =
-      "SELECT tags FROM bookmarks WHERE tags IS NOT NULL AND tags != ''" +
+      "SELECT tags, category_id FROM bookmarks WHERE tags IS NOT NULL AND tags != ''" +
       (isAuthenticated ? '' : ' AND is_private = 0');
 
     const [categoryRows, tagRows] = await Promise.all([
@@ -41,7 +40,9 @@ export async function onRequestGet(context) {
       env.DB.prepare(tagSql).all()
     ]);
 
-    const rawCategories = categoryRows.results || [];
+    const allCategories = categoryRows.results || [];
+    const hiddenIds = isAuthenticated ? new Set() : buildHiddenCategoryIds(allCategories);
+    const rawCategories = allCategories.filter((cat) => !hiddenIds.has(cat.id));
     const categoryMap = new Map(rawCategories.map((cat) => [cat.id, cat]));
 
     const categories = rawCategories.map((cat) => {
@@ -62,6 +63,7 @@ export async function onRequestGet(context) {
 
     const tagSet = new Set();
     for (const row of tagRows.results || []) {
+      if (hiddenIds.has(row.category_id)) continue;
       String(row.tags || '')
         .split(',')
         .forEach((tag) => {
