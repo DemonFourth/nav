@@ -150,3 +150,16 @@ test('无 token 时不携带 Authorization 头', async () => {
     globalThis.localStorage = originalLocalStorage
   }
 })
+
+test('目标页登录墙的 401 透传后端文案', async () => {
+  await withFetch(
+    async () => new Response(
+      JSON.stringify({ error: '页面需要登录，无法自动获取' }),
+      { status: 401, headers: { 'Content-Type': 'application/json' } }
+    ),
+    async () => {
+      const result = await fetchPageMetadata('https://example.com')
+      assert.deepEqual(result, { success: false, error: '页面需要登录，无法自动获取' })
+    }
+  )
+})

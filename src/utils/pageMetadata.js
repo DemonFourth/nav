@@ -24,7 +24,13 @@ export async function fetchPageMetadata(url, { timeoutMs = DEFAULT_TIMEOUT_MS } 
       headers: getAuthHeaders()
     })
     if (response.status === 401) {
-      return { success: false, error: '登录已过期，请先登录' }
+      const data = await response.json().catch(() => null)
+      const message = data?.error
+      const sessionErrors = new Set(['Unauthorized', 'Token expired', 'Invalid token', 'Invalid token format'])
+      if (!message || sessionErrors.has(message)) {
+        return { success: false, error: '登录已过期，请先登录' }
+      }
+      return { success: false, error: message }
     }
     const data = await response.json().catch(() => null)
     if (data?.success) {
