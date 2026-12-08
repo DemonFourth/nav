@@ -106,3 +106,47 @@ test('401 提示登录而不是网络错误', async () => {
     }
   )
 })
+
+test('有 token 时携带 Authorization 头', async () => {
+  const originalLocalStorage = globalThis.localStorage
+  globalThis.localStorage = { getItem: (key) => (key === 'authToken' ? 't-123' : null) }
+  try {
+    await withFetch(
+      async (requestUrl, init) => {
+        assert.equal(init.headers.Authorization, 'Bearer t-123')
+        return new Response(
+          JSON.stringify({ success: true, title: 'T', description: 'D' }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      },
+      async () => {
+        const result = await fetchPageMetadata('https://example.com')
+        assert.equal(result.success, true)
+      }
+    )
+  } finally {
+    globalThis.localStorage = originalLocalStorage
+  }
+})
+
+test('无 token 时不携带 Authorization 头', async () => {
+  const originalLocalStorage = globalThis.localStorage
+  globalThis.localStorage = { getItem: () => null }
+  try {
+    await withFetch(
+      async (requestUrl, init) => {
+        assert.equal('Authorization' in (init.headers || {}), false)
+        return new Response(
+          JSON.stringify({ success: false, error: 'Unauthorized' }),
+          { status: 401, headers: { 'Content-Type': 'application/json' } }
+        )
+      },
+      async () => {
+        const result = await fetchPageMetadata('https://example.com')
+        assert.equal(result.error, '登录已过期，请先登录')
+      }
+    )
+  } finally {
+    globalThis.localStorage = originalLocalStorage
+  }
+})
