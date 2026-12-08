@@ -87,6 +87,7 @@ publicMode, enabledSearchEngines, enabledSearchEnginesPanel
 - 从 `functions/_middleware.js` 的 `PUBLIC_READ_PATHS` 移除；未登录 401。
 - 调用方 `NavBookmarkEditModal`、`BookmarkDialog` 均处于登录态，正常流程不受影响。
 - 注意：`src/utils/pageMetadata.js` 直连 `fetch`，不会自动携带认证头。本次同时要求它从 `localStorage.authToken` 读取 token 并附加 `Authorization: Bearer`（带 `typeof localStorage` 守卫，保证 Node 测试可导入）。
+- 401 分两类：中间件会话错误（`Unauthorized` / `Token expired` / `Invalid token` / `Invalid token format`）映射为「登录已过期，请先登录」；其余 401（如目标页登录墙「页面需要登录，无法自动获取」）透传后端文案，避免误报。
 - 前端在 `src/utils/pageMetadata.js` 增加 401 分支，提示「请先登录」而不是笼统的「网络错误」。
 - 其余 SSRF 校验（仅 http/https）保持不变。
 

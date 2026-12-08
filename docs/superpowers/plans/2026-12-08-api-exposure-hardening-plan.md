@@ -565,11 +565,17 @@ function getAuthHeaders() {
     })
 ```
 
-在 fetch 之后增加 401 分支：
+在 fetch 之后增加 401 分支（只把会话类错误映射为登录提示，目标页登录墙的 401 透传后端文案）：
 
 ```js
     if (response.status === 401) {
-      return { success: false, error: '登录已过期，请先登录' }
+      const data = await response.json().catch(() => null)
+      const message = data?.error
+      const sessionErrors = new Set(['Unauthorized', 'Token expired', 'Invalid token', 'Invalid token format'])
+      if (!message || sessionErrors.has(message)) {
+        return { success: false, error: '登录已过期，请先登录' }
+      }
+      return { success: false, error: message }
     }
 ```
 
