@@ -24,7 +24,8 @@
     "db:migrate:indexes": "wrangler d1 execute bookmark-db --remote --file=migration-add-indexes.sql",
     "test:meta": "node --test tests/page-metadata.test.js tests/fetch-metadata.test.js",
     "test:clicks": "node --test tests/click-stats.test.js",
-    "test:history": "node --test tests/open-history.test.js"
+    "test:history": "node --test tests/open-history.test.js",
+    "test:api": "node --test tests/visibility.test.js tests/settings-public.test.js tests/ai-status.test.js tests/icon-proxy-guard.test.js tests/page-metadata.test.js tests/fetch-metadata.test.js"
   },
   "dependencies": {
     "vue": "^3.4.0"

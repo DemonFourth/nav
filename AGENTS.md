@@ -132,6 +132,17 @@ src/
 - 使用 `apiRequest()` 包装器处理认证请求
 - `fetchData()` 支持 `{ forceRefresh, background }` 选项控制缓存
 
+### 公开 API 暴露面约定（2026-12）
+
+匿名可读（`functions/_middleware.js` 的 `PUBLIC_READ_PATHS`）：`/api/bookmarks`、`/api/categories`、`/api/bootstrap`、`/api/settings`、`/api/ai/status`、`/api/icon-proxy`、`/api/ping`。
+
+- `/api/settings` 匿名只返回外观白名单（`PUBLIC_SETTINGS_KEYS`），AI 配置与偏好仅登录可见；
+- `/api/ai/status` 匿名只返回 `{ success, enabled }`；
+- `/api/fetch-metadata` 要求登录；
+- `/api/icon-proxy` 只允许公开书签中出现过的域名，拒绝字面私网地址与非 80/443 端口，响应上限 512KB；
+- 分类可见性：书签可见 = 自身非私密且所有祖先分类非私密（`functions/api/_visibility.js`）；
+- `publicMode` 缺省为私有：数据库无该配置行时不公开。上线新环境前必须先写入 `publicMode='true'` 才允许公开浏览。
+
 ### 性能优化
 - 使用 `computed()` 处理派生状态
 - 搜索输入使用 `utils/helpers.js` 中的 `debounce()`
