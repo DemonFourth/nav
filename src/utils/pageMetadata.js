@@ -11,6 +11,9 @@ export async function fetchPageMetadata(url, { timeoutMs = DEFAULT_TIMEOUT_MS } 
     const response = await fetch(`/api/fetch-metadata?url=${encodeURIComponent(url)}`, {
       signal: controller.signal
     })
+    if (response.status === 401) {
+      return { success: false, error: '登录已过期，请先登录' }
+    }
     const data = await response.json().catch(() => null)
     if (data?.success) {
       return { success: true, title: data.title || '', description: data.description || '' }

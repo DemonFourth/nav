@@ -93,3 +93,16 @@ test('超时文案按秒数取整', async () => {
     }
   )
 })
+
+test('401 提示登录而不是网络错误', async () => {
+  await withFetch(
+    async () => new Response(
+      JSON.stringify({ error: 'Unauthorized' }),
+      { status: 401, headers: { 'Content-Type': 'application/json' } }
+    ),
+    async () => {
+      const result = await fetchPageMetadata('https://example.com')
+      assert.deepEqual(result, { success: false, error: '登录已过期，请先登录' })
+    }
+  )
+})
