@@ -821,7 +821,7 @@ const publicMode = publicModeSetting?.value === 'true';
 
 涉及：`functions/api/bookmarks/index.js`、`functions/api/categories/index.js`、`functions/api/bootstrap.js`。
 
-`functions/api/bookmarks/search.js` **不修改**：该接口本身要求登录，若把缺省改为私有，会导致登录用户也看不到私密书签。
+`functions/api/bookmarks/search.js` **同步修改**：删除 `publicMode` 读取，改为只按 `!isAuthenticated` 过滤。该接口本身要求登录，若沿用缺省私有判定，会让登录用户在缺省配置下搜不到私密书签。
 
 - [ ] **Step 2: 前端缺省**
 

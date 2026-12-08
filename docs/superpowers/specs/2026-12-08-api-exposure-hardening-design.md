@@ -139,7 +139,7 @@ publicMode, enabledSearchEngines, enabledSearchEnginesPanel
 ### 5.7 `publicMode` fail-closed
 
 - 后端统一改为「缺省私有」：`value === 'true'` 才公开。涉及 `bookmarks/index.js`、`categories/index.js`、`bootstrap.js`。
-注：`bookmarks/search.js` 不在此列——该接口本身要求登录；若改用同一缺省，会导致登录用户搜索时看不到私密书签。
+注：`bookmarks/search.js` 只按登录态过滤（`!isAuthenticated`），不再读取 `publicMode`。该接口本身要求登录，若沿用「私有缺省」判定，会让登录用户在缺省配置下搜索不到自己的私密书签。
 - 前端 `useSettings` 初始值同步改为 `localStorage.getItem('publicMode') === 'true'`。
 - **上线顺序（硬性）**：
   1. 在设置里把公开模式关一次再打开，写入 `publicMode='true'`；

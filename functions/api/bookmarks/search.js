@@ -47,16 +47,11 @@ export async function onRequestGet(context) {
     // 认证检查（中间件已验签）
     const isAuthenticated = context.data?.auth?.verified === true
 
-    const publicModeSetting = await env.DB.prepare(
-      'SELECT value FROM settings WHERE key = ?'
-    ).bind('publicMode').first()
-    const publicMode = publicModeSetting?.value !== 'false'
-
     let conditions = []
     const bindings = []
 
-    // 权限过滤：未登录只看公开书签
-    if (!publicMode || !isAuthenticated) {
+    // 权限过滤：该接口本身要求登录，这里只保留兜底
+    if (!isAuthenticated) {
       conditions.push('b.is_private = 0')
     }
 
