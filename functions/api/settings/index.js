@@ -17,7 +17,7 @@ export const PUBLIC_SETTINGS_KEYS = new Set([
 export function filterSettingsForViewer(rows, isAuthenticated) {
   const settings = {};
   for (const row of rows) {
-    if (row.key?.startsWith('secret_')) continue;
+    if (row.key?.toLowerCase().startsWith('secret_')) continue;
     if (!isAuthenticated && !PUBLIC_SETTINGS_KEYS.has(row.key)) continue;
     settings[row.key] = row.value;
   }

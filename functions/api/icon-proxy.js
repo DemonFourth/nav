@@ -44,6 +44,20 @@ export function isSafeTargetUrl(url) {
   return true
 }
 
+// 从书签行聚合允许的域名（去掉隐藏分类、归一化尾点、丢弃无效 URL）
+export function buildAllowedHosts(rows, hiddenIds) {
+  const hosts = new Set()
+  for (const row of rows || []) {
+    if (hiddenIds && hiddenIds.has(row.category_id)) continue
+    try {
+      hosts.add(new URL(row.url).hostname.toLowerCase().replace(/\.$/, ''))
+    } catch {
+      // 无效 URL 跳过
+    }
+  }
+  return hosts
+}
+
 // 仅允许公开可见书签里出现过的域名（含私密分类后代过滤），结果缓存 10 分钟
 async function getAllowedHosts(env) {
   // 私密模式下匿名不该拿到任何域名集合，否则白名单本身就是书签存在性的侧信道。
@@ -64,15 +78,7 @@ async function getAllowedHosts(env) {
     'SELECT url, category_id FROM bookmarks WHERE is_private = 0'
   ).all()
   const hiddenIds = await loadHiddenCategoryIds(env.DB)
-  const hosts = new Set()
-  for (const row of results || []) {
-    if (hiddenIds.has(row.category_id)) continue
-    try {
-      hosts.add(new URL(row.url).hostname.toLowerCase().replace(/\.$/, ''))
-    } catch {
-      // 无效 URL 跳过
-    }
-  }
+  const hosts = buildAllowedHosts(results, hiddenIds)
 
   // 空集合不缓存：DB 一时为空/查询异常恢复后，不该让所有图标在 10 分钟内持续 404
   if (cache && hosts.size > 0) {
@@ -84,7 +90,7 @@ async function getAllowedHosts(env) {
 }
 
 // 读取上限内的响应体；超限返回 null，由调用方按「取不到图标」处理
-async function readCappedBody(response, maxBytes) {
+export async function readCappedBody(response, maxBytes) {
   const declared = Number(response.headers.get('content-length') || 0)
   if (declared > maxBytes) return null
   if (!response.body) return null

@@ -40,3 +40,28 @@ test('白名单包含访客外观键', () => {
     assert.equal(PUBLIC_SETTINGS_KEYS.has(key), true)
   }
 })
+
+test('白名单恰好 11 个键', () => {
+  assert.deepEqual([...PUBLIC_SETTINGS_KEYS].sort(), [
+    'avatarUrl',
+    'customTitle',
+    'enabledSearchEngines',
+    'enabledSearchEnginesPanel',
+    'footerContent',
+    'hideEmptyCategories',
+    'publicMode',
+    'randomWallpaper',
+    'showSearch',
+    'themeMode',
+    'wallpaperApi'
+  ])
+})
+
+test('secret_ 前缀大小写不敏感', () => {
+  const out = filterSettingsForViewer([
+    { key: 'SECRET_OPENAI_API_KEY', value: 'sk-test' },
+    { key: 'Secret_foo', value: 'x' },
+    { key: 'themeMode', value: 'dark' }
+  ], true)
+  assert.deepEqual(out, { themeMode: 'dark' })
+})
