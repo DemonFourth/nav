@@ -598,7 +598,7 @@ export function useBookmarks() {
     }
   }
 
-  const reorderItems = async (type, items) => {
+  const reorderItems = async (type, items, { refresh = true } = {}) => {
     try {
       const response = await apiRequest('/api/reorder', {
         method: 'POST',
@@ -608,8 +608,9 @@ export function useBookmarks() {
       const result = await response.json()
       if (result.success) {
         persistCache()
-        // 排序同样后台同步，避免拖拽松手后 await 整个列表刷新
-        fetchData({ forceRefresh: true, silent: true }).catch(() => {})
+        // nav 模式调用方已做本地乐观更新，传 refresh: false 跳过全量刷新；
+        // 默认模式（App.vue）无乐观更新，仍靠这里的后台同步拿到新顺序
+        if (refresh) fetchData({ forceRefresh: true, silent: true }).catch(() => {})
         return { success: true }
       }
       return { success: false, error: '排序失败' }

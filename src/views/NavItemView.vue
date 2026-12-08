@@ -754,7 +754,7 @@ const handleReorder = async (items) => {
     return b
   })
 
-  const result = await reorderItems('bookmarks', items)
+  const result = await reorderItems('bookmarks', items, { refresh: false })
   if (!result.success) {
     bookmarks.value = bookmarks.value.map(b => {
       if (originalPositions[b.id] !== undefined) return { ...b, position: originalPositions[b.id] }
@@ -779,7 +779,7 @@ const handleMenuReorder = async ({ parentId, ids }) => {
   })
 
   const items = ids.map((id, index) => ({ id, position: index + 1 }))
-  const result = await reorderItems('categories', items)
+  const result = await reorderItems('categories', items, { refresh: false })
   if (!result.success) {
     categories.value = categories.value.map(category => (
       originalPositions[category.id] !== undefined

@@ -780,7 +780,7 @@ const handleMenuReorder = async ({ parentId, ids }) => {
   })
 
   const items = ids.map((id, index) => ({ id, position: index + 1 }))
-  const result = await reorderItems('categories', items)
+  const result = await reorderItems('categories', items, { refresh: false })
   if (!result.success) {
     categories.value = categories.value.map(category => (
       originalPositions[category.id] !== undefined

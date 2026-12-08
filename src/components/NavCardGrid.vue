@@ -222,6 +222,9 @@ const handleCardDrop = (dropInfo) => {
   const [removed] = bookmarksCopy.splice(draggedIndex, 1)
   if (draggedIndex < insertIndex) insertIndex -= 1
   bookmarksCopy.splice(insertIndex, 0, removed)
+  // 拖到相邻卡片的"无变化侧"时顺序没变，跳过写库
+  const sameOrder = bookmarksCopy.every((b, index) => b.id === props.bookmarks[index].id)
+  if (sameOrder) return
   const items = bookmarksCopy.map((b, index) => ({ id: b.id, position: index }))
   emit('reorder', items)
 }
