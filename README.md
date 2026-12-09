@@ -58,10 +58,22 @@ src/
 
 ```bash
 npm install
+```
+
+联调需要两个进程（前端 3000，Functions/D1 8787）：
+
+```bash
+# 终端 1：本地 Functions + D1（首次先 npm run build）
+npm run build
+npx wrangler d1 execute bookmark-db --local --file=schema.sql
+npx wrangler d1 execute bookmark-db --local --file=migrations/006_seed_public_mode.sql
+npx wrangler pages dev dist --port 8787
+
+# 终端 2：前端（/api 代理到 127.0.0.1:8787）
 npm run dev
 ```
 
-默认开发地址：`http://localhost:3000`
+本地账号等环境变量写在 `.dev.vars`（已 gitignore，模板见 `.env.example.txt`）。前端默认地址：`http://localhost:3000`。
 
 ## 构建与预览
 
@@ -72,11 +84,30 @@ npm run preview
 
 ## 部署
 
-```bash
-npm run deploy
-```
+### 全新部署（从零）
 
-部署前需要在 Cloudflare Pages 中配置：
+1. 登录 Wrangler 并创建 D1（库名默认 `bookmark-db`，与 `package.json` 脚本一致）：
+
+   ```bash
+   npx wrangler login
+   npx wrangler d1 create bookmark-db
+   ```
+
+2. 初始化表结构与 `publicMode`（`schema.sql` + `migrations/006_seed_public_mode.sql`）：
+
+   ```bash
+   npm run db:init:remote
+   ```
+
+   没有 `wrangler.toml` 也能执行：`wrangler d1 execute` 支持按库名查找。库名不同则改用 `npx wrangler d1 execute <库名> --remote --file=schema.sql`（seed 同理）。
+
+3. 在 Cloudflare Pages 创建项目并连接本仓库，按下表填写构建配置。
+
+4. 在 Pages 项目 Settings 中完成绑定与环境变量（见下方各节）。
+
+5. 推送触发自动部署，或本地执行 `npm run deploy`。
+
+6. 可选：绑定自定义域名（Pages → Custom domains）。
 
 ### 构建配置（Dashboard → Settings → Build）
 
@@ -105,6 +136,10 @@ npm run deploy
 - `OPENAI_BASE_URL`
 - `OPENAI_MODEL`
 
+### 可选 KV 绑定
+
+- 绑定变量名：`RATE_LIMIT_STORAGE`（登录失败限流：同用户名 1 分钟 5 次；不绑定则不启用）
+
 ### 可选 R2 绑定
 
 - 绑定变量名：`BACKUP_BUCKET`
@@ -115,7 +150,6 @@ npm run deploy
 npm run db:create
 npm run db:init:local
 npm run db:init:remote
-npm run db:migrate:indexes
 ```
 
 `schema.sql` 是**纯 DDL**（建表 + 索引，`IF NOT EXISTS` 可重复执行），不含任何个人数据；初始化后由 `db:init:*` 追加执行 `migrations/006_seed_public_mode.sql` 写入 `publicMode='true'`（幂等，不覆盖已有的 `false`）。

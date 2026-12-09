@@ -1114,9 +1114,6 @@ npm run db:init:remote
 
 # 已有库补写 publicMode='true'（幂等，不覆盖已有的 false）
 npm run db:seed:public:remote
-
-# 在远程运行迁移
-npm run db:migrate:indexes
 ```
 
 - `schema.sql` 是**纯 DDL**（建表 + 索引，`IF NOT EXISTS`），不含任何数据；`db:init:*` 会再执行 `migrations/006_seed_public_mode.sql`。
