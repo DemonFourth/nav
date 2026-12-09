@@ -37,3 +37,6 @@ wrangler.toml
 
 # Codegraph
 .codegraph/
+# 本地工具配置，不纳入仓库
+.config/
+.box-agent-scratch/
