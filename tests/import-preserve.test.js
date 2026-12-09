@@ -99,6 +99,18 @@ test('书签缺 updated_at 时回落 created_at', () => {
   assert.equal(values.updated_at, '2026-03-01 00:00:00')
 })
 
+test('is_private 兼容布尔/数字/字符串写法', () => {
+  const opts = { newCategoryId: 1, position: 0 }
+  assert.equal(buildBookmarkInsertValues({ name: 'A', url: 'u', is_private: true }, opts).is_private, 1)
+  assert.equal(buildBookmarkInsertValues({ name: 'A', url: 'u', is_private: 1 }, opts).is_private, 1)
+  assert.equal(buildBookmarkInsertValues({ name: 'A', url: 'u', is_private: '0' }, opts).is_private, 0)
+  assert.equal(buildBookmarkInsertValues({ name: 'A', url: 'u', is_private: '1' }, opts).is_private, 1)
+
+  const catOpts = { newParentId: null, calculatedDepth: 0 }
+  assert.equal(buildCategoryInsertValues({ name: 'C', is_private: '1' }, catOpts).is_private, 1)
+  assert.equal(buildCategoryInsertValues({ name: 'C', is_private: '0' }, catOpts).is_private, 0)
+})
+
 test('书签缺时间戳时两者均为 null', () => {
   const values = buildBookmarkInsertValues(
     { name: 'A', url: 'https://a.test' },
