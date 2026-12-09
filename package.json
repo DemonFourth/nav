@@ -28,7 +28,8 @@
     "test:clicks": "node --test tests/click-stats.test.js",
     "test:history": "node --test tests/open-history.test.js",
     "test:api": "node --test tests/visibility.test.js tests/settings-public.test.js tests/ai-status.test.js tests/icon-proxy-guard.test.js tests/page-metadata.test.js tests/fetch-metadata.test.js",
-    "test:import": "node --test tests/import-preserve.test.js tests/import-integration.test.js"
+    "test:import": "node --test tests/import-preserve.test.js tests/import-integration.test.js",
+    "test:schema": "node --test tests/schema-ddl.test.js"
   },
   "dependencies": {
     "vue": "^3.4.0"
