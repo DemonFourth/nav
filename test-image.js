@@ -1,6 +1,10 @@
 async function test() {
   const baseUrl = 'https://apihub.agnes-ai.com/v1';
-  const apiKey = 'sk-IzWQaVRkaVw84P77xlA66x5M792A3VHIFtslA3plQev0t94D';
+  const apiKey = process.env.OPENAI_API_KEY;
+  if (!apiKey) {
+    console.error('缺少 OPENAI_API_KEY 环境变量');
+    process.exit(1);
+  }
   const model = 'agnes-2.5-flash';
 
   // 测试1: 正常请求

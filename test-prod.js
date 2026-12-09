@@ -1,5 +1,10 @@
 // 直接用 D1 的 key 调 Agnes API（绕过服务端）
-const apiKey = 'sk-IzWQaVRkaVw84P77xlA66x5M792A3VHIFtslA3plQev0t94D';
+// 运行前设置环境变量：OPENAI_API_KEY=sk-...
+const apiKey = process.env.OPENAI_API_KEY;
+if (!apiKey) {
+  console.error('缺少 OPENAI_API_KEY 环境变量');
+  process.exit(1);
+}
 
 async function test() {
   // 测试1: 直接调 Agnes API
