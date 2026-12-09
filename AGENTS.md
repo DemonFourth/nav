@@ -1117,6 +1117,7 @@ npm run db:seed:public:remote
 ```
 
 - `schema.sql` 是**纯 DDL**（建表 + 索引，`IF NOT EXISTS`），不含任何数据；`db:init:*` 会再执行 `migrations/006_seed_public_mode.sql`。
+- 生产部署可以**全程走 Cloudflare 控制台**（D1 Console 粘 `schema.sql` + seed，Pages 走 Git 集成，绑定与变量在 Dashboard），CLI 仅为可选项；详见 README《部署》。
 - 数据迁移/恢复：应用内 JSON 导入已保留 `tags`/`notes`/`is_private`/`description`/时间戳；整库迁移优先 `wrangler d1 export`，不要指望 `schema.sql` 带数据。
 - `npm run test:import` / `npm run test:schema` 分别锁定导入字段保留与 schema 契约。
 

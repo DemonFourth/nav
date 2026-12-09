@@ -84,30 +84,37 @@ npm run preview
 
 ## 部署
 
-### 全新部署（从零）
+推荐 **Git 连接 + Cloudflare 控制台**，全程不需要 `wrangler login`；CLI 路线见「方式二」。
 
-1. 登录 Wrangler 并创建 D1（库名默认 `bookmark-db`，与 `package.json` 脚本一致）：
+### 方式一：控制台手动部署（推荐）
 
-   ```bash
-   npx wrangler login
-   npx wrangler d1 create bookmark-db
+1. **创建 D1**：Dashboard → Storage & Databases → D1 → Create database，记下库名（示例 `bookmark-db`）。
+2. **初始化表结构**：进入该库 → **Console**，粘贴仓库根目录 `schema.sql` 的全部内容 → Execute。控制台支持多语句一次执行，表与索引均为 `IF NOT EXISTS`，重复执行无副作用。
+3. **写入公开模式**：同一 Console 执行：
+
+   ```sql
+   INSERT OR IGNORE INTO settings (key, value) VALUES ('publicMode', 'true');
    ```
 
-2. 初始化表结构与 `publicMode`（`schema.sql` + `migrations/006_seed_public_mode.sql`）：
+   不执行也能用，但缺省为私有模式，需要先登录、再在设置里打开「公开模式」。
+4. **创建 Pages 项目**：Workers & Pages → Create → Pages → 连接 Git 仓库。必须用 Git 集成，`functions/` 才会随构建部署；只拖拽上传静态文件不会带后端接口。
+5. **填写构建配置**：见下方表格。
+6. **绑定 D1**：项目 Settings → **Bindings** → Add → **D1 database bindings**，Variable name 填 `DB`。
+7. **配置环境变量**：项目 Settings → **Variables and Secrets**，添加 `ADMIN_USERNAME`、`ADMIN_PASSWORD`、`JWT_SECRET`（后两者建议用 Secret 类型）。
+8. **部署**：Deployments → 重新部署（新增绑定后必须 redeploy 才生效），或推送代码触发构建。
+9. **恢复数据**：登录 → 设置 → 数据 → 导入 JSON（会保留标签、备注、私密与时间字段）。
+10. 可选：Settings → Custom domains 绑定域名；KV / R2 见下方可选绑定。
 
-   ```bash
-   npm run db:init:remote
-   ```
+### 方式二：Wrangler CLI（可选）
 
-   没有 `wrangler.toml` 也能执行：`wrangler d1 execute` 支持按库名查找。库名不同则改用 `npx wrangler d1 execute <库名> --remote --file=schema.sql`（seed 同理）。
+```bash
+npx wrangler login
+npx wrangler d1 create bookmark-db
+npm run db:init:remote   # schema.sql + publicMode seed
+npm run deploy           # 本地构建并直接上传；也可推送走 Git 构建
+```
 
-3. 在 Cloudflare Pages 创建项目并连接本仓库，按下表填写构建配置。
-
-4. 在 Pages 项目 Settings 中完成绑定与环境变量（见下方各节）。
-
-5. 推送触发自动部署，或本地执行 `npm run deploy`。
-
-6. 可选：绑定自定义域名（Pages → Custom domains）。
+没有 `wrangler.toml` 也能按库名执行：`npx wrangler d1 execute <库名> --remote --file=schema.sql`（seed 同理）。
 
 ### 构建配置（Dashboard → Settings → Build）
 
@@ -120,31 +127,21 @@ npm run preview
 
 `wrangler.toml` 已被 gitignore，仓库内仅保留本地开发用；生产 D1 绑定、环境变量都在 Dashboard 中设置。
 
-### D1 绑定
+### 绑定与环境变量
 
-- 绑定变量名：`DB`
+| 位置 | 名称 | 必填 | 说明 |
+|------|------|------|------|
+| Bindings → D1 | `DB` | 是 | 主数据库 |
+| Variables and Secrets | `ADMIN_USERNAME` | 是 | 登录用户名 |
+| Variables and Secrets | `ADMIN_PASSWORD` | 是 | 登录密码（建议用 Secret） |
+| Variables and Secrets | `JWT_SECRET` | 是 | token 签名密钥（建议用 Secret） |
+| Variables and Secrets | `OPENAI_API_KEY` / `OPENAI_BASE_URL` / `OPENAI_MODEL` | 否 | AI 功能；也可登录后在设置页配置 |
+| Bindings → KV | `RATE_LIMIT_STORAGE` | 否 | 登录失败限流：同用户名 1 分钟 5 次；不绑定则不启用 |
+| Bindings → R2 | `BACKUP_BUCKET` | 否 | 备份功能 |
 
-### 必需环境变量
+## 数据库脚本（CLI 等价命令）
 
-- `ADMIN_USERNAME`
-- `ADMIN_PASSWORD`
-- `JWT_SECRET`
-
-### 可选环境变量
-
-- `OPENAI_API_KEY`
-- `OPENAI_BASE_URL`
-- `OPENAI_MODEL`
-
-### 可选 KV 绑定
-
-- 绑定变量名：`RATE_LIMIT_STORAGE`（登录失败限流：同用户名 1 分钟 5 次；不绑定则不启用）
-
-### 可选 R2 绑定
-
-- 绑定变量名：`BACKUP_BUCKET`
-
-## 数据库与脚本
+本地开发必须用 CLI 管理本地 D1；远程初始化可选，控制台路线见上方「方式一」。
 
 ```bash
 npm run db:create
@@ -156,8 +153,8 @@ npm run db:init:remote
 
 ### 数据迁移 / 恢复
 
-- **应用内 JSON 导入**：设置 → 数据 → 导入，导入会保留 `tags`、`notes`、`is_private`、`description` 与 `created_at`/`updated_at`（旧版本会丢这些字段）。
-- **整库迁移**：推荐直接用 D1 导出，避免字段裁剪。
+- **应用内 JSON 导入 / 导出**（设置 → 数据）：无需 CLI，导入会保留 `tags`、`notes`、`is_private`、`description` 与 `created_at`/`updated_at`（旧版本会丢这些字段）。
+- **整库迁移**（需要连同 settings、自增序列一起搬）：用 D1 导出，避免字段裁剪。
 
 ```bash
 npx wrangler d1 export bookmark-db --remote --output=backup.sql
