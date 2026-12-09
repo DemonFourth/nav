@@ -78,6 +78,17 @@ npm run deploy
 
 部署前需要在 Cloudflare Pages 中配置：
 
+### 构建配置（Dashboard → Settings → Build）
+
+| 项 | 值 |
+|----|-----|
+| Framework preset | None / Vite |
+| Build command | `npm run build` |
+| Build output directory | `dist` |
+| `NODE_VERSION` | `20` 或更高（本仓库测试用 `node:sqlite`，跑测试需 Node ≥ 22.5） |
+
+`wrangler.toml` 已被 gitignore，仓库内仅保留本地开发用；生产 D1 绑定、环境变量都在 Dashboard 中设置。
+
 ### D1 绑定
 
 - 绑定变量名：`DB`
@@ -106,6 +117,20 @@ npm run db:init:local
 npm run db:init:remote
 npm run db:migrate:indexes
 ```
+
+`schema.sql` 是**纯 DDL**（建表 + 索引，`IF NOT EXISTS` 可重复执行），不含任何个人数据；初始化后由 `db:init:*` 追加执行 `migrations/006_seed_public_mode.sql` 写入 `publicMode='true'`（幂等，不覆盖已有的 `false`）。
+
+### 数据迁移 / 恢复
+
+- **应用内 JSON 导入**：设置 → 数据 → 导入，导入会保留 `tags`、`notes`、`is_private`、`description` 与 `created_at`/`updated_at`（旧版本会丢这些字段）。
+- **整库迁移**：推荐直接用 D1 导出，避免字段裁剪。
+
+```bash
+npx wrangler d1 export bookmark-db --remote --output=backup.sql
+npx wrangler d1 execute bookmark-db --remote --file=backup.sql
+```
+
+- 旧的 `schema.sql` 曾是含个人数据与 AI 配置的全量快照，现已改为 DDL-only；用它初始化新库不会带入任何数据。
 
 ## 浏览器扩展
 

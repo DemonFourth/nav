@@ -166,6 +166,8 @@ npm run test:ext      # 浏览器扩展共享逻辑 + URL 变体
 npm run test:meta     # 网页元数据抓取
 npm run test:clicks   # 书签点击统计（分桶/汇总/走势/清空）
 npm run test:history  # 书签打开历史（事件校验/裁剪/按天分组）
+npm run test:import   # 导入字段保留（分类/书签全字段 + 真实 SQLite 集成）
+npm run test:schema   # schema.sql 契约（无数据/无密钥/结构完整/可重复执行）
 ```
 
 - 测试文件放在 `tests/*.test.js`，直接 import `src/utils/*` 的纯函数
@@ -1116,6 +1118,10 @@ npm run db:seed:public:remote
 # 在远程运行迁移
 npm run db:migrate:indexes
 ```
+
+- `schema.sql` 是**纯 DDL**（建表 + 索引，`IF NOT EXISTS`），不含任何数据；`db:init:*` 会再执行 `migrations/006_seed_public_mode.sql`。
+- 数据迁移/恢复：应用内 JSON 导入已保留 `tags`/`notes`/`is_private`/`description`/时间戳；整库迁移优先 `wrangler d1 export`，不要指望 `schema.sql` 带数据。
+- `npm run test:import` / `npm run test:schema` 分别锁定导入字段保留与 schema 契约。
 
 ## NavSettingsModal 设置弹窗 UI 设计
 
