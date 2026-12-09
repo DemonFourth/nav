@@ -1,4 +1,6 @@
 // POST batch import bookmarks and categories
+import { buildCategoryInsertValues, buildBookmarkInsertValues } from './import-shared.js';
+
 export async function onRequestPost(context) {
   const { request, env } = context;
   
@@ -97,10 +99,14 @@ export async function onRequestPost(context) {
       } else {
         try {
           // 创建新分类
-          const position = typeof category.position === 'number' ? category.position : 0;
+          const values = buildCategoryInsertValues(category, { newParentId, calculatedDepth });
           const result = await env.DB.prepare(
-            'INSERT INTO categories (name, position, parent_id, depth) VALUES (?, ?, ?, ?)'
-          ).bind(category.name, position, newParentId, calculatedDepth).run();
+            `INSERT INTO categories (name, position, parent_id, depth, is_private, description, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, COALESCE(?, CURRENT_TIMESTAMP))`
+          ).bind(
+            values.name, values.position, values.parent_id, values.depth,
+            values.is_private, values.description, values.created_at
+          ).run();
           
           const newCategoryId = result.meta.last_row_id;
           categoryMapping[category.id] = newCategoryId;
@@ -169,15 +175,9 @@ export async function onRequestPost(context) {
       
       // 准备插入数据
       const position = categoryPositions[newCategoryId]++;
-      bookmarksToInsert.push({
-        name: bookmark.name,
-        url: bookmark.url,
-        description: bookmark.description || null,
-        icon: bookmark.icon || null,
-        category_id: newCategoryId,
-        position: position,
-        is_private: bookmark.is_private || 0
-      });
+      bookmarksToInsert.push(
+        buildBookmarkInsertValues(bookmark, { newCategoryId, position })
+      );
     }
     
     console.log(`Prepared ${bookmarksToInsert.length} bookmarks for insertion`);
@@ -189,13 +189,14 @@ export async function onRequestPost(context) {
       
       try {
         // 构建批量插入SQL
-        const placeholders = batch.map(() => '(?, ?, ?, ?, ?, ?, ?)').join(', ');
+        const placeholders = batch.map(() => '(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, CURRENT_TIMESTAMP), COALESCE(?, CURRENT_TIMESTAMP))').join(', ');
         const values = batch.flatMap(b => [
-          b.name, b.url, b.description, b.icon, b.category_id, b.position, b.is_private
+          b.name, b.url, b.description, b.icon, b.category_id, b.position, b.is_private,
+          b.tags, b.notes, b.created_at, b.updated_at
         ]);
         
         await env.DB.prepare(
-          `INSERT INTO bookmarks (name, url, description, icon, category_id, position, is_private) 
+          `INSERT INTO bookmarks (name, url, description, icon, category_id, position, is_private, tags, notes, created_at, updated_at) 
            VALUES ${placeholders}`
         ).bind(...values).run();
         
@@ -207,10 +208,12 @@ export async function onRequestPost(context) {
         for (const bookmark of batch) {
           try {
             await env.DB.prepare(
-              'INSERT INTO bookmarks (name, url, description, icon, category_id, position, is_private) VALUES (?, ?, ?, ?, ?, ?, ?)'
+              `INSERT INTO bookmarks (name, url, description, icon, category_id, position, is_private, tags, notes, created_at, updated_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, CURRENT_TIMESTAMP), COALESCE(?, CURRENT_TIMESTAMP))`
             ).bind(
               bookmark.name, bookmark.url, bookmark.description, bookmark.icon,
-              bookmark.category_id, bookmark.position, bookmark.is_private
+              bookmark.category_id, bookmark.position, bookmark.is_private,
+              bookmark.tags, bookmark.notes, bookmark.created_at, bookmark.updated_at
             ).run();
             importedBookmarks++;
           } catch (err) {
