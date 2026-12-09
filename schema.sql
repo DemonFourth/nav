@@ -555,7 +555,6 @@ INSERT INTO "settings" ("id","key","value","created_at","updated_at") VALUES(291
 INSERT INTO "settings" ("id","key","value","created_at","updated_at") VALUES(861,'themeStyle','default','2026-02-09 05:54:26','2026-02-09 05:54:26');
 INSERT INTO "settings" ("id","key","value","created_at","updated_at") VALUES(875,'showSearch','true','2026-02-09 06:57:06','2026-02-09 06:57:06');
 INSERT INTO "settings" ("id","key","value","created_at","updated_at") VALUES(877,'enabledSearchEnginesPanel','true','2026-02-09 06:57:24','2026-02-09 06:57:24');
-INSERT INTO "settings" ("id","key","value","created_at","updated_at") VALUES(2706,'secret_openai_api_key','sk-wzWKawwm1fmHoRKIe','2026-03-09 10:47:06','2026-03-09 10:47:06');
 INSERT INTO "settings" ("id","key","value","created_at","updated_at") VALUES(2992,'ai_base_url','https://cli-proxy.bookmark.de5.net/v1','2026-03-09 10:56:53','2026-03-09 10:56:53');
 INSERT INTO "settings" ("id","key","value","created_at","updated_at") VALUES(2993,'ai_model','openrouter/free','2026-03-09 10:56:53','2026-03-09 10:56:53');
 INSERT INTO "settings" ("id","key","value","created_at","updated_at") VALUES(2994,'ai_auth_header','Authorization','2026-03-09 10:56:53','2026-03-09 10:56:53');
