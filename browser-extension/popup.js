@@ -277,6 +277,20 @@ async function ensureTokenValid() {
   return renewingPromise;
 }
 
+// 绕过本地过期判断强制续签（服务端返回 401 时说明本地时间判断已不可信）。
+// 与 ensureTokenValid 共用 single-flight，并发 401 只触发一次登录。
+async function forceRenewToken() {
+  if (!appSettings.autoRenew) return false;
+
+  if (!renewingPromise) {
+    renewingPromise = autoRenewToken().finally(() => {
+      renewingPromise = null;
+    });
+  }
+
+  return renewingPromise;
+}
+
 async function loadSettings() {
   const result = await storageGet('local', ['serverUrl', 'authToken', 'tokenExpiry', 'autoRenew']);
   const { serverUrl = '', authToken = '', tokenExpiry = 0, autoRenew = false } = result;
@@ -339,23 +353,40 @@ async function apiFetch(path, options = {}) {
     await ensureTokenValid();
   }
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeout);
   const start = performance.now();
   activeRequests++;
+  let timer = null;
 
-  try {
+  // 发一次请求；401 且开了自动续期时强制续签后重试一次，
+  // 避免「令牌刚过期 / 续签没赶上」直接清令牌踢回登录页
+  const attempt = async () => {
+    const controller = new AbortController();
+    timer = setTimeout(() => controller.abort(), timeout);
+
     const headers = { 'Content-Type': 'application/json' };
     if (auth && appSettings.authToken) {
       headers.Authorization = `Bearer ${appSettings.authToken}`;
     }
 
-    const response = await fetch(`${appSettings.serverUrl}${path}`, {
+    return fetch(`${appSettings.serverUrl}${path}`, {
       method,
       headers,
       signal: controller.signal,
       body: body === null ? undefined : JSON.stringify(body)
     });
+  };
+
+  try {
+    let response = await attempt();
+    clearTimeout(timer);
+
+    if (response.status === 401 && auth) {
+      const renewed = await forceRenewToken();
+      if (renewed) {
+        response = await attempt();
+        clearTimeout(timer);
+      }
+    }
 
     recordTiming(label, performance.now() - start, response.ok);
 
