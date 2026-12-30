@@ -1297,6 +1297,20 @@ if (!confirmed) return
 - z-index 为 `99999`（定义在 `src/assets/main.css`），始终浮在所有弹窗之上
 - 确认弹窗的 `message` 支持 `\n` 换行（`.dialog-message` 设置了 `white-space: pre-line`）
 
+### 批量删除的作用范围（2026-12）
+
+- 批量删除 / 移动 / 编辑只提交「当前可见且已选中」的书签 id：`src/utils/batchDeleteScope.js` 的 `pickVisibleSelectedIds(selectedIds, visibleIds)`。
+- 选中集合必须跟随可见集合裁剪：nav 设置 → 书签 tab 在筛选/搜索变化时自动丢弃隐藏项（`watch(visibleBookmarks)`），关闭设置弹窗、切走书签页签时清空；默认风格编辑模式监听 `visibleBookmarkIds` 变化并调用 `removeMissingSelections`。
+- 批量删除分类的确认框要给出真实影响范围：后代分类数 + 分类树内书签数（`collectCategoryScope` / `countBookmarksInScope`，私密书签同样计入）。
+- 回归测试：`npm run test:batch`（`tests/batch-delete-scope.test.js`）。
+
+### 清理空分类的判空规则（2026-12）
+
+- 文件：`functions/api/cleanup-empty-categories.js`。空分类 = 分类自身及其所有后代分类都没有书签；书签计数 SQL 不按 `is_private` 过滤，**私密书签与公开书签同等计入**。
+- **Map 键必须归一化**：`categoriesMap`、`bookmarksByCategoryId` 的键和查找值（`cat.id` / `cat.parent_id` / `bc.category_id`）统一用 `Number()` 转成正整数（`normalizeId`）。Map 是严格相等比较，数字 `1` 与字符串 `"1"` 会被当成两个键——子分类挂不到父分类上，父分类就会被判空，`DELETE FROM categories` 经外键级联把子树里的书签一起删掉。
+- 历史坑：2025-11-14 之前（`a5c9d3c` 之前）用 `LEFT JOIN bookmarks ... WHERE b.id IS NULL` 按「无直属书签」判空，根分类没有直属书签时会连带清掉子分类和书签；现行实现已按子树判空。
+- 回归测试：`npm run test:cleanup`（`tests/cleanup-empty-categories.test.js`，含字符串 `parent_id` 场景）。
+
 ## BaseDialog 通用弹窗
 
 `src/components/BaseDialog.vue` 是 nav 模式的通用弹窗骨架，封装 System B 模式（`.dialog-overlay` → `.dialog-menu` → header/body/footer 三段式布局），通过 CSS 变量自动跟随主题。
