@@ -35,7 +35,7 @@
               <line x1="12" y1="9" x2="12" y2="13"/>
               <line x1="12" y1="17" x2="12.01" y2="17"/>
             </svg>
-            <p>确定要删除选中的 <strong>{{ count }}</strong> 个书签吗？此操作不可恢复！</p>
+            <p>确定要删除当前可见的 <strong>{{ count }}</strong> 个书签吗？此操作不可恢复！</p>
           </div>
           
           <div v-else-if="operationType === 'delete-categories'" class="warning-box">
@@ -45,8 +45,11 @@
               <line x1="12" y1="17" x2="12.01" y2="17"/>
             </svg>
             <p>确定要删除选中的 <strong>{{ count }}</strong> 个分类吗？</p>
+            <p v-if="scopeDescendantCount > 0" style="margin-top: 0.5rem; font-size: 0.85rem;">
+              将同时删除其下 <strong>{{ scopeDescendantCount }}</strong> 个子分类
+            </p>
             <p style="margin-top: 0.5rem; font-size: 0.85rem;">
-              这将同时删除这些分类下的所有书签，此操作不可恢复！
+              这将同时删除这些分类及其子分类下的 <strong>{{ scopeBookmarkCount }}</strong> 个书签，此操作不可恢复！
             </p>
           </div>
           
@@ -80,6 +83,8 @@ const title = ref('')
 const count = ref(0)
 const selectedCategoryId = ref('')
 const privateOption = ref('private')
+const scopeDescendantCount = ref(0)
+const scopeBookmarkCount = ref(0)
 let resolvePromise = null
 
 const categoryOptions = computed(() => {
@@ -100,11 +105,13 @@ const isDisabled = computed(() => {
   return false
 })
 
-const open = (type, selectedCount) => {
+const open = (type, selectedCount, scopeStats = {}) => {
   operationType.value = type
   count.value = selectedCount
   selectedCategoryId.value = ''
   privateOption.value = 'private'
+  scopeDescendantCount.value = scopeStats.descendantCount || 0
+  scopeBookmarkCount.value = scopeStats.bookmarkCount || 0
   
   switch (type) {
     case 'move':

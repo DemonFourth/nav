@@ -1395,6 +1395,7 @@ import { formatExactOpenedAt, getDailySeries } from '@/utils/clickStats'
 import { buildCategoryTree, getCategoryPath } from '@/utils/categoryTree'
 import { searchBookmarks, SEARCH_FIELD_OPTIONS } from '@/utils/search'
 import { findPublicBookmarksInPrivateCategories } from '@/utils/privacyCheck'
+import { pickVisibleSelectedIds } from '@/utils/batchDeleteScope'
 import MenuSettings from '@/components/settings/MenuSettings.vue'
 import NavBookmarkEditModal from '@/components/NavBookmarkEditModal.vue'
 import BaseDialog from '@/components/BaseDialog.vue'
@@ -1976,6 +1977,19 @@ const groupedBookmarks = computed(() => {
 // 当前列表实际渲染的书签（搜索 + 分类 + 死链 + 从未打开筛选之后）
 const visibleBookmarks = computed(() => groupedBookmarks.value.flatMap(group => group.bookmarks))
 
+// 批量删除/移动只认「当前可见且已选中」的书签：被筛选隐藏的已选项不能进入请求
+const visibleSelectedBookmarkIds = computed(() =>
+  pickVisibleSelectedIds(Array.from(selectedBookmarks.value), visibleBookmarks.value.map(bm => bm.id))
+)
+
+// 筛选/搜索变化后自动丢弃被隐藏的已选项，避免「已选择 N 个」里混入看不见的书签
+watch(visibleBookmarks, (visible) => {
+  if (selectedBookmarks.value.size === 0) return
+  const visibleIds = new Set(visible.map(bm => bm.id))
+  const next = new Set([...selectedBookmarks.value].filter(id => visibleIds.has(id)))
+  if (next.size !== selectedBookmarks.value.size) selectedBookmarks.value = next
+})
+
 /* ===== Bookmark list incremental rendering ===== */
 const bookmarkListRef = ref(null)
 
@@ -2281,6 +2295,8 @@ const scrollChartToEnd = () => {
 }
 
 watch(activeTab, (tab) => {
+  // 离开书签页签时清空选中，避免带着上一次的已选项进入批量删除
+  if (tab !== 'bookmark') selectedBookmarks.value = new Set()
   if (tab === 'trend') {
     scrollChartToEnd()
     trendShowBackTop.value = false
@@ -2357,9 +2373,9 @@ const deleteBookmarkItem = async (bookmark) => {
 }
 const batchDeleteBookmarks = async () => {
   if (!requireAuth()) return
-  const ids = Array.from(selectedBookmarks.value)
+  const ids = visibleSelectedBookmarkIds.value
   if (ids.length === 0) return
-  if (!confirm(`确定要删除 ${ids.length} 个书签吗？`)) return
+  if (!confirm(`确定要删除当前可见的 ${ids.length} 个书签吗？`)) return
   const result = await batchOperation('delete', ids)
   if (result.success) {
     toastSuccess(`已删除 ${ids.length} 个书签`)
@@ -2371,7 +2387,7 @@ const batchDeleteBookmarks = async () => {
 }
 const batchMoveBookmarks = async () => {
   if (!requireAuth()) return
-  const ids = Array.from(selectedBookmarks.value)
+  const ids = visibleSelectedBookmarkIds.value
   if (ids.length === 0 || !bookmarkMoveTarget.value) return
   const result = await batchOperation('move', ids, { categoryId: bookmarkMoveTarget.value })
   if (result.success) {
@@ -2708,6 +2724,8 @@ watch(() => props.show, async (newVal) => {
     await fetchData({ forceRefresh: true })
   } else {
     document.body.style.overflow = ''
+    // 关闭设置弹窗时清空选中，避免下次打开时残留上一次的已选项
+    selectedBookmarks.value = new Set()
   }
 })
 </script>

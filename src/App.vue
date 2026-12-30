@@ -376,6 +376,7 @@ import { useSearchEngines } from './composables/useSearchEngines'
 import { useToast } from './composables/useToast'
 import { useAuthGuard } from './composables/useAuthGuard'
 import { buildCategoryTree, getCategoryPath } from './utils/categoryTree'
+import { pickVisibleSelectedIds, collectCategoryScope, countBookmarksInScope } from './utils/batchDeleteScope'
 import SearchBar from './components/SearchBar.vue'
 import CategorySidebar from './components/CategorySidebar.vue'
 import CategorySection from './components/CategorySection.vue'
@@ -437,7 +438,8 @@ const {
   getSelectedIds,
   getSelectedCategoryIds,
   clearSelection,
-  clearCategorySelection
+  clearCategorySelection,
+  removeMissingSelections
 } = useBatchOperations()
 
 const loading = ref(true)
@@ -999,6 +1001,19 @@ const handleDeleteBookmark = async (bookmark) => {
 
 const visibleBookmarkIds = computed(() => filteredBookmarks.value.map(bookmark => bookmark.id))
 
+// 选中集合只在当前筛选结果内有效：搜索/分类/标签变化后，被隐藏的已选项自动丢弃
+watch(visibleBookmarkIds, (ids) => {
+  if (isBatchMode.value && selectedCount.value > 0) {
+    removeMissingSelections(ids)
+  }
+})
+
+// 批量操作只认「当前可见且已选中」的 id，防止删除/移动/编辑看不见的书签
+const getVisibleSelectedIds = () => {
+  const visible = new Set(visibleBookmarkIds.value)
+  return pickVisibleSelectedIds(getSelectedIds(), Array.from(visible))
+}
+
 const handleToggleBatchMode = () => {
   if (!isBatchMode.value && filteredBookmarks.value.length === 0 && categories.value.length === 0) {
     toastError('当前没有可操作的书签或分类')
@@ -1046,17 +1061,20 @@ const handleToggleCategorySelection = (categoryId) => {
 }
 
 const handleBatchDelete = async () => {
-  if (selectedCount.value === 0) {
+  const ids = getVisibleSelectedIds()
+  if (ids.length === 0) {
     toastError('请先选择需要删除的书签')
     return
   }
-  const dialogResult = await batchOperationDialog.value?.open('delete', selectedCount.value)
+  const dialogResult = await batchOperationDialog.value?.open('delete', ids.length)
   if (!dialogResult?.confirmed) return
 
-  const ids = getSelectedIds()
-  const result = await batchOperation('delete', ids)
+  // 确认期间筛选/数据可能变化，以确认时刻的可见选中为准
+  const finalIds = getVisibleSelectedIds()
+  if (finalIds.length === 0) return
+  const result = await batchOperation('delete', finalIds)
   if (result.success) {
-    toastSuccess(`已删除 ${ids.length} 个书签`)
+    toastSuccess(`已删除 ${finalIds.length} 个书签`)
     clearSelection()
   } else {
     toastError(result.error || '批量删除失败')
@@ -1064,7 +1082,8 @@ const handleBatchDelete = async () => {
 }
 
 const handleBatchMove = async () => {
-  if (selectedCount.value === 0) {
+  const ids = getVisibleSelectedIds()
+  if (ids.length === 0) {
     toastError('请先选择需要移动的书签')
     return
   }
@@ -1072,7 +1091,7 @@ const handleBatchMove = async () => {
     toastError('请先创建分类')
     return
   }
-  const dialogResult = await batchOperationDialog.value?.open('move', selectedCount.value)
+  const dialogResult = await batchOperationDialog.value?.open('move', ids.length)
   if (!dialogResult?.categoryId) return
 
   const categoryId = parseInt(dialogResult.categoryId, 10)
@@ -1081,10 +1100,11 @@ const handleBatchMove = async () => {
     return
   }
 
-  const ids = getSelectedIds()
-  const result = await batchOperation('move', ids, { categoryId })
+  const finalIds = getVisibleSelectedIds()
+  if (finalIds.length === 0) return
+  const result = await batchOperation('move', finalIds, { categoryId })
   if (result.success) {
-    toastSuccess(`已移动 ${ids.length} 个书签`)
+    toastSuccess(`已移动 ${finalIds.length} 个书签`)
     clearSelection()
   } else {
     toastError(result.error || '批量移动失败')
@@ -1092,17 +1112,19 @@ const handleBatchMove = async () => {
 }
 
 const handleBatchEdit = async () => {
-  if (selectedCount.value === 0) {
+  const ids = getVisibleSelectedIds()
+  if (ids.length === 0) {
     toastError('请先选择需要编辑的书签')
     return
   }
-  const dialogResult = await batchOperationDialog.value?.open('edit', selectedCount.value)
+  const dialogResult = await batchOperationDialog.value?.open('edit', ids.length)
   if (!dialogResult) return
 
-  const ids = getSelectedIds()
-  const result = await batchOperation('edit', ids, { isPrivate: dialogResult.isPrivate })
+  const finalIds = getVisibleSelectedIds()
+  if (finalIds.length === 0) return
+  const result = await batchOperation('edit', finalIds, { isPrivate: dialogResult.isPrivate })
   if (result.success) {
-    toastSuccess(`已更新 ${ids.length} 个书签的属性`)
+    toastSuccess(`已更新 ${finalIds.length} 个书签的属性`)
     clearSelection()
   } else {
     toastError(result.error || '批量编辑失败')
@@ -1207,10 +1229,16 @@ const handleBatchDeleteCategories = async () => {
     toastError('请先选择需要删除的分类')
     return
   }
-  const dialogResult = await batchOperationDialog.value?.open('delete-categories', selectedCategoryCount.value)
+  const ids = getSelectedCategoryIds()
+  // 确认框补上真实影响范围：服务端会连同后代分类及其书签一起删除
+  const scope = collectCategoryScope(ids, categories.value)
+  const scopeStats = {
+    descendantCount: Math.max(0, scope.size - ids.length),
+    bookmarkCount: countBookmarksInScope(bookmarks.value, scope)
+  }
+  const dialogResult = await batchOperationDialog.value?.open('delete-categories', ids.length, scopeStats)
   if (!dialogResult?.confirmed) return
 
-  const ids = getSelectedCategoryIds()
   const result = await batchOperation('delete-categories', null, {}, ids)
   if (result.success) {
     toastSuccess(`已删除 ${ids.length} 个分类`)
