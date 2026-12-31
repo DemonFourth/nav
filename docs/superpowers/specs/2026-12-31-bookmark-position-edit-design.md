@@ -86,10 +86,15 @@ batch: async (statements) => {
 | 导入写入 | `functions/api/import.js:177`，按分类递增 |
 | 批量移动写入 | `functions/api/batch-operations.js:116`，追加到目标分类末尾 |
 | **编辑弹窗保存** | `functions/api/bookmarks/[id].js:9` 只解构 8 个字段，`:69` 的 UPDATE **不含 position** |
+| **改分类时 position 不动** | `[id].js:69` 的 SET 里没有 position；前端 `NavItemView.vue:684` 的 `{...b, ...formData}`、`useBookmarks.js:458` 的 `{...b, ...data}` 也都不含 → 旧值被原样带进新分类 |
+| 改分类的后果 | 新分类里可能**并列**（撞上同 position 的行，靠 `ORDER BY position, id` 的 id 兜底拆开）或**越界**（旧值 > 新分类条数，落末尾）；**旧分类留下空洞**（如 `0,1,2,4..9` 缺 3），没有任何代码补 |
+| 与批量移动不一致 | `batch-operations.js:107-117` 批量移动是 `MAX(position)+1` **追加末尾**；单条编辑改分类却沿用旧值。同为「移到新分类」，两条路径行为不同 |
 | 弹窗表单 | `src/components/NavBookmarkEditModal.vue:36-228`，8 个字段；props 仅 `show / categoryOptions / allTags` |
 | 保存链路 | `NavItemView.vue:635 handleSaveBookmark`：本地乐观更新 → `updateBookmark()` → 成功后台静默 `fetchData`，失败回滚单条 |
 
-结论：position 的数据线是通的，**唯一不认 position 的写入路径就是编辑接口 PUT**。因此本功能必须改后端；顺带修掉「编辑时改分类但 position 不动」的既有隐患（会把旧分类的位置带进新分类，可能并列或越界）。
+结论：position 的数据线是通的，**唯一不认 position 的写入路径就是编辑接口 PUT**。因此本功能必须改后端；顺带修掉「编辑时改分类但 position 不动」的既有隐患（会把旧分类的位置带进新分类，可能并列或越界，同时旧分类留空洞）。
+
+> 注意：`007` / `008` 迁移是**一次性**归一化存量数据。而「编辑弹窗改分类」这条路径会**持续**产生新的并列与空洞——迁移跑完之后，用户每移动一次书签，库里就又多一处脏数据。所以本节不是顺手优化，而是必须修，否则 007 的效果会被慢慢磨掉。
 
 ## 3. 非目标
 
@@ -146,13 +151,13 @@ batch: async (statements) => {
 2. 确定目标分类 `targetCategoryId = body.category_id ?? existing.category_id`（两边先归一化，见 §0.2）。
 3. 执行字段 UPDATE（沿用现有语句，**不加 position**）。
 4. 取目标分类兄弟（排除自己）：`SELECT id FROM bookmarks WHERE category_id = ? AND id != ? ORDER BY position, id`。
-5. 计算插入下标：
+5. 计算插入下标（两条路径的差异见 §5.2.1）：
    - 传了 `position`（`!== undefined && !== null`，见 §0.1）：`idx = clamp(position, 0, siblings.length)`；
    - 未传、分类未变：`idx` = 自己在原排序中的位置（相对顺序不变）；
    - 未传、分类变了：`idx = siblings.length`（追加末尾）。
 6. 用纯函数生成整组新顺序：`planReorder(siblings, idx)` → `[{ id, position: 0..n }]`（含自己），目标分类整组重写。
-7. 若 `targetCategoryId !== existing.category_id`：取旧分类剩余行 `ORDER BY position, id`，同样整组重写 `0..m-1`。
-8. 所有 UPDATE 语句放进一个 `env.DB.batch([...])`：字段 UPDATE + 目标分类重排 + 旧分类重排，单事务。
+7. **仅当** `targetCategoryId !== existing.category_id` 时：取旧分类剩余行 `ORDER BY position, id`，同样整组重写 `0..m-1`。同分类内调序不做这一步（否则同一批行会重写两遍）。
+8. 所有 UPDATE 语句放进一个 `env.DB.batch([...])`：字段 UPDATE + 目标分类重排 +（仅换分类时的）旧分类重排，单事务。
 9. 返回 `{ success, category_id, position }`（position 为该书签最终值）。
 
 纯函数放 `functions/api/_positions.js`（该文件已存在，承接 `nextPositionAfter`）：
@@ -163,6 +168,24 @@ export function planReorder(rows, movingId, insertIndex) → [{ id, position }]
 ```
 
 对空分类（`siblings.length === 0`）返回 `[{ id: movingId, position: 0 }]`。
+
+#### 5.2.1 两条路径的差异（别多做）
+
+| | 同分类内调序 | 换分类 |
+|---|---|---|
+| 目标分类 | 就是当前分类 | 另一个分类 |
+| `siblings`（排除自己） | 该分类其余 36 条 | 目标分类全部 6 条（自己不在其中） |
+| `idx` | 用户填的值 − 1 | 用户没填 → 6（末尾）；填了 → 值 − 1 |
+| 整组重写 | 37 条 | 7 条 |
+| **重排旧分类** | **不做**（旧分类 = 目标分类，已在整组里） | 做，剩 5 条重写 `0..4` |
+| 请求数 | **1 次 PUT** | **1 次 PUT** |
+
+要点：
+
+- **同分类内调序没有「先作为新增落到末尾」这一步**。总条数不变、没有「进入新分类」的语义，`idx` 直接取用户给的位次，一次 `planReorder` 得到最终数组就写库。
+- **即使换分类，也不真的先算「第 7 位」的中间数组再改成第 3**。`idx` 直接取最终值（没填就 `siblings.length`，填了就 `值 − 1`），第一次计算就产出写库结果。
+- 「先排到末尾（第 7），再按指定位次调整」只是解释默认值的**心智模型**（不填位置就落在末尾，与 `batch-operations.js` 批量移动一致），不是实现步骤。
+- 因此 §5.2 第 7 步的前置条件 `targetCategoryId !== existing.category_id` 是必需的：同分类时跳过旧分类重排，否则会把同一批行重写两遍。
 
 ### 5.3 事务与容量
 
@@ -221,6 +244,7 @@ const orderInfo = computed(() => {
 - 位置格内容：`第 [ 数字框 ] / 共 N 位`，1-based；只有编辑模式（有 `bookmark.id`）且 `orderInfo` 存在时显示。
 - `total <= 1` 时禁用输入（只有自己，选无可选）。
 - 输入变化即 clamp 到 `1..total`（失焦时回写显示值）；数字框用 `type="number" inputmode="numeric"`，不做滑条/上移下移按钮。
+- **同分类内只调顺序时，不显示「正在移动到新分类」类提示**：总条数不变，位次只是交换（§5.2.1）。
 - 不加「置顶/置底」按钮（保持最小；如后续需要再补）。
 
 **改分类后的位次口径**（分母必须是「移动之后」的）：目标分类加自己之后的条数。例如目标分类原有 6 个书签，移进去后共 7 个，显示 `第 7 / 共 7 位`（默认在末尾，与后端「未传 position + 分类变 → 追加末尾」一致）；用户手改成 3 则 `第 3 / 共 7 位`。目标分类为空时显示 `第 1 / 共 1 位` 且输入禁用。因此 `orderInfo` 需要能反映**表单当前选中的分类**（`form.category_id`），而不只是书签原来的分类：未改分类时 `total` = 当前分类条数（含自己）、`index` = 自己当前位次；改了分类时 `total` = 目标分类条数 + 1、`index` = `total`。
