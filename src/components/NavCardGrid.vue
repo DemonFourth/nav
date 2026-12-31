@@ -32,13 +32,6 @@
                 私密
               </span>
             </div>
-            <span v-if="bookmark.is_private" class="card-private" :style="getIndexStyle(index)">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
-                <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
-              </svg>
-              私密
-            </span>
             <NavCard
               :bookmark="bookmark"
               :isAuthenticated="isAuthenticated"
@@ -84,13 +77,6 @@
               @dragend="handleDragEnd"
               @drop="handleCardDrop"
             />
-            <span v-if="bookmark.is_private" class="card-private" :style="getIndexStyle(index)">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
-                <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
-              </svg>
-              私密
-            </span>
           </div>
           <button
             v-if="showAddCard && !isGrouped"
@@ -448,8 +434,7 @@ html.dark .card-slot:hover .card-index {
   transform: translateY(0) scale(0.96);
 }
 
-/* 私密徽标同样骑在边框上，不占卡片内部布局 */
-.card-private,
+/* 私密徽标骑在上边框线上，不占卡片内部布局 */
 .card-private-top {
   display: inline-flex;
   align-items: center;
@@ -471,48 +456,29 @@ html.dark .card-slot:hover .card-index {
               border-color 0.28s ease;
 }
 
-.card-private {
-  position: absolute;
-  right: -10px;
-  bottom: -10px;
-  z-index: 3;
-}
-
-html.dark .card-private,
 html.dark .card-private-top {
   border-color: color-mix(in srgb, #ff9800 32%, transparent);
   color: #ffb74d;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
 }
 
-.card-private svg,
 .card-private-top svg {
   width: 10px;
   height: 10px;
 }
 
-.card-slot:hover .card-private,
 .card-slot:hover .card-private-top {
   border-color: color-mix(in srgb, #ff9800 60%, transparent);
   box-shadow: 0 3px 10px rgba(15, 23, 42, 0.12),
               0 0 0 2px color-mix(in srgb, #ff9800 14%, transparent);
-}
-
-.card-slot:hover .card-private {
-  transform: translateY(2px) scale(1.06);
-}
-
-.card-slot:hover .card-private-top {
   transform: translateY(-2px) scale(1.06);
 }
 
-html.dark .card-slot:hover .card-private,
 html.dark .card-slot:hover .card-private-top {
   box-shadow: 0 3px 12px rgba(0, 0, 0, 0.4),
               0 0 0 2px color-mix(in srgb, #ff9800 20%, transparent);
 }
 
-.animate-slideUp .card-private,
 .animate-slideUp .card-private-top {
   animation: slideUpIn 0.5s cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
@@ -646,15 +612,12 @@ html.dark .card-slot:hover .card-private-top {
   .card-slot:active .card-index {
     transform: none;
   }
-  .animate-slideUp .card-private,
   .animate-slideUp .card-private-top {
     animation: none;
   }
-  .card-private,
   .card-private-top {
     transition: none;
   }
-  .card-slot:hover .card-private,
   .card-slot:hover .card-private-top {
     transform: none;
   }
