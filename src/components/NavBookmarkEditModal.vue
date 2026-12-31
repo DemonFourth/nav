@@ -101,41 +101,41 @@
                       <path d="M18 8v8"/>
                       <path d="M15 13l3 3 3-3"/>
                     </svg>
-                    <div class="position-stepper">
-                      <input
-                        v-model.number="positionInput"
-                        type="number"
-                        inputmode="numeric"
-                        min="1"
-                        :max="positionTotal"
-                        class="position-input"
-                        :disabled="positionDisabled"
-                        @input="onPositionInput"
-                        @change="normalizePosition"
-                        @blur="normalizePosition"
-                      />
-                      <div class="position-arrows">
-                        <button
-                          type="button"
-                          class="position-arrow"
-                          :disabled="positionDisabled || positionAtMin"
-                          aria-label="前移一位"
-                          @click="stepPosition(-1)"
-                        >
-                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>
-                        </button>
-                        <button
-                          type="button"
-                          class="position-arrow"
-                          :disabled="positionDisabled || positionAtMax"
-                          aria-label="后移一位"
-                          @click="stepPosition(1)"
-                        >
-                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg>
-                        </button>
-                      </div>
+                    <input
+                      v-model.number="positionInput"
+                      type="number"
+                      inputmode="numeric"
+                      min="1"
+                      :max="positionTotal"
+                      class="position-input"
+                      :style="{ width: positionInputWidth }"
+                      :disabled="positionDisabled"
+                      @input="onPositionInput"
+                      @change="normalizePosition"
+                      @blur="normalizePosition"
+                    />
+                    <div class="position-arrows">
+                      <button
+                        type="button"
+                        class="position-arrow"
+                        :disabled="positionDisabled || positionAtMin"
+                        aria-label="前移一位"
+                        @click="stepPosition(-1)"
+                      >
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>
+                      </button>
+                      <button
+                        type="button"
+                        class="position-arrow"
+                        :disabled="positionDisabled || positionAtMax"
+                        aria-label="后移一位"
+                        @click="stepPosition(1)"
+                      >
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg>
+                      </button>
                     </div>
-                    <span class="position-suffix">/ 共 {{ positionTotal }} 位</span>
+                    <span class="position-divider" aria-hidden="true"></span>
+                    <span class="position-suffix">共 {{ positionTotal }} 位</span>
                   </div>
                 </div>
               </div>
@@ -512,6 +512,17 @@ watch(
 // 步进按钮的可用状态：到头就不再往同方向走
 const positionAtMin = computed(() => Number(positionInput.value) <= 1)
 const positionAtMax = computed(() => Number(positionInput.value) >= positionTotal.value)
+
+// 输入框宽度按位数预留：至少 2 位，且覆盖总数与当前值的位数（如「106」「999」）。
+// 用 ch 单位配合 tabular-nums，数字宽度一致；+12px 是左右内边距与边框。
+const positionInputWidth = computed(() => {
+  const digits = Math.max(
+    2,
+    String(positionTotal.value).length,
+    String(positionInput.value ?? '').length
+  )
+  return `calc(${digits}ch + 12px)`
+})
 
 // 上下箭头：以当前输入为基准走一格，越界夹回 [1, total]，并标记为用户改过
 const stepPosition = (delta) => {
@@ -1149,11 +1160,11 @@ defineExpose({ open })
   margin-bottom: 0;
 }
 
-/* URL 与位置共处一行：URL 拿剩余宽度，位置固定窄列 */
+/* URL 与位置共处一行：URL 拿剩余宽度，位置按内容自适应（不留死白） */
 .detail-section-row {
   grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 180px;
+  grid-template-columns: minmax(0, 1fr) max-content;
   gap: 12px;
   align-items: start;
 }
@@ -1161,14 +1172,11 @@ defineExpose({ open })
 .position-field {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+  width: fit-content;
   height: 38px;
-  padding: 0 10px 0 9px;
-  background: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--nav-primary) 8%, var(--nav-card-bg)),
-    var(--nav-card-bg)
-  );
+  padding: 0 10px;
+  background: color-mix(in srgb, var(--nav-primary) 6%, var(--nav-card-bg));
   border: 1px solid color-mix(in srgb, var(--nav-primary) 22%, var(--nav-border));
   border-radius: 8px;
   font-size: 0.8125rem;
@@ -1194,22 +1202,11 @@ defineExpose({ open })
   opacity: 0.85;
 }
 
-/* 数字 + 上下箭头包成一体，箭头贴着数字右缘，不额外占宽度 */
-.position-stepper {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  padding: 2px;
-  background: color-mix(in srgb, var(--nav-primary) 10%, transparent);
-  border: 1px solid color-mix(in srgb, var(--nav-primary) 26%, transparent);
-  border-radius: 7px;
-  flex-shrink: 0;
-}
-
 .position-arrows {
   display: flex;
   flex-direction: column;
   gap: 1px;
+  margin-left: -2px;
 }
 
 .position-arrow {
@@ -1242,29 +1239,42 @@ defineExpose({ open })
   height: 10px;
 }
 
+/* 数字与总数之间的细分隔，替代原来「框套框」的边界 */
+.position-divider {
+  width: 1px;
+  height: 14px;
+  flex-shrink: 0;
+  background: color-mix(in srgb, var(--nav-primary) 22%, transparent);
+}
+
 .position-suffix {
   flex-shrink: 0;
   font-size: 0.7rem;
   letter-spacing: -0.01em;
+  color: var(--nav-text-secondary);
 }
 
 .position-input {
-  width: 34px;
-  min-width: 0;
-  height: 26px;
-  padding: 0;
+  /* 宽度由 :style 按位数动态给出（positionInputWidth），这里只兜底 */
+  min-width: 30px;
+  height: 24px;
+  padding: 0 2px;
   text-align: center;
-  background: transparent;
-  border: none;
+  background: color-mix(in srgb, var(--nav-primary) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--nav-primary) 28%, transparent);
+  border-radius: 6px;
   color: var(--nav-primary);
   font-family: inherit;
   font-size: 0.8125rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+  transition: background 0.15s, border-color 0.15s;
 }
 
 .position-input:focus {
   outline: none;
+  background: color-mix(in srgb, var(--nav-primary) 18%, transparent);
+  border-color: var(--nav-primary);
 }
 
 .position-input:disabled {

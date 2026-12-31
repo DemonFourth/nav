@@ -549,10 +549,11 @@ nav 模式下，**编辑书签弹窗**里可以直接输入「第 N 位 / 共 M 
 
 ```
 URL                                        位置
-[ https://... ] [获取] [↗]                第 [ 3 ] / 共 37 位
+[ https://... ] [获取] [↗]                ☰ [ 3 ⌃⌄ ] │ 共 37 位
 ```
 
-- `NavBookmarkEditModal.vue` 的 URL 行用 `.detail-section-row` 包裹：`grid-column: 1 / -1` + `grid-template-columns: minmax(0, 1fr) 180px`，URL 拿剩余宽度、位置固定 180px。
+- `NavBookmarkEditModal.vue` 的 URL 行用 `.detail-section-row` 包裹：`grid-column: 1 / -1` + `grid-template-columns: minmax(0, 1fr) max-content`，URL 拿剩余宽度、位置列按内容自适应（不再固定 180px，避免「共 N 位」后留一块死白）。
+- 位置框 = 图标 + 数字输入 + 上下步进箭头 + 细竖分隔 + `共 N 位`。输入框宽度由 `positionInputWidth` 按位数动态给出：`calc(digits ch + 12px)`，`digits = max(2, String(positionTotal).length, String(positionInput).length)`，即至少预留 2 位、并覆盖总数与当前值的位数（支持 2–3 位甚至更多），配 `min-width: 30px` 兜底。
 - `≤640px` 时 `.form-grid` 变单列，`.detail-section-row` 也要改成 `grid-template-columns: 1fr`，位置块落到 URL 下方。
 - 只在编辑模式（有 `bookmark.id`）且能算出位次时显示；`total <= 1` 时输入框禁用。
 - 数字框用 `type="number" inputmode="numeric"`，并去掉 WebKit 的上下箭头（窄列里会挤掉数字）。
