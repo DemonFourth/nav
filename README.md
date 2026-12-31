@@ -89,21 +89,47 @@ npm run preview
 ### 方式一：控制台手动部署（推荐）
 
 1. **创建 D1**：Dashboard → Storage & Databases → D1 → Create database，记下库名（示例 `bookmark-db`）。
-2. **初始化表结构**：进入该库 → **Console**，粘贴仓库根目录 `schema.sql` 的全部内容 → Execute。控制台支持多语句一次执行，表与索引均为 `IF NOT EXISTS`，重复执行无副作用。
-3. **写入公开模式**：同一 Console 执行：
+2. **初始化表结构**：进入该库 → **Console**，粘贴仓库根目录 `schema.sql` 全文 → Execute。
+   - `schema.sql` 是纯 DDL，表与索引均为 `IF NOT EXISTS`，重复执行无副作用。
+   - 若提示 `No SQL statements detected`：多行被合并成一行后，开头的 `--` 注释会把后面所有语句都注释掉。去掉 `--` 注释再粘，或按「三张表 → 索引」分两段执行（语句之间保留分号即可）。
+3. **写入公开模式**（可选）：在同一 Console 执行：
 
    ```sql
    INSERT OR IGNORE INTO settings (key, value) VALUES ('publicMode', 'true');
    ```
 
    不执行也能用，但缺省为私有模式，需要先登录、再在设置里打开「公开模式」。
-4. **创建 Pages 项目**：Workers & Pages → Create → Pages → 连接 Git 仓库。必须用 Git 集成，`functions/` 才会随构建部署；只拖拽上传静态文件不会带后端接口。
-5. **填写构建配置**：见下方表格。
-6. **绑定 D1**：项目 Settings → **Bindings** → Add → **D1 database bindings**，Variable name 填 `DB`。
-7. **配置环境变量**：项目 Settings → **Variables and Secrets**，添加 `ADMIN_USERNAME`、`ADMIN_PASSWORD`、`JWT_SECRET`（后两者建议用 Secret 类型）。
-8. **部署**：Deployments → 重新部署（新增绑定后必须 redeploy 才生效），或推送代码触发构建。
-9. **恢复数据**：登录 → 设置 → 数据 → 导入 JSON（会保留标签、备注、私密与时间字段）。
-10. 可选：Settings → Custom domains 绑定域名；KV / R2 见下方可选绑定。
+
+4. **创建 Pages 项目**：Workers & Pages → Create → Pages → 连接 Git 仓库，在创建向导里一次填完：
+
+   | 项 | 值 |
+   |----|-----|
+   | 项目名 | 自定义（决定 `xxx.pages.dev`） |
+   | Production branch | `main` |
+   | Framework preset | None / Vite |
+   | Build command | `npm run build` |
+   | Build output directory | `dist` |
+   | 环境变量 | `NODE_VERSION=20`（20 或更高；本仓库测试用 `node:sqlite`，跑测试需 Node ≥ 22.5） |
+
+   填完点 Save and Deploy。必须用 Git 集成，`functions/` 才会随构建部署；只拖拽上传静态文件不会带后端接口。
+
+5. **绑定 D1**：项目 Settings → **Bindings** → Add → **D1 database**，Variable name 填 `DB`，数据库选第 1 步的库。
+
+6. **配置管理员变量**：项目 Settings → **Variables and Secrets**，添加：
+   - `ADMIN_USERNAME`：登录用户名
+   - `ADMIN_PASSWORD`：登录密码（用 Secret 类型）
+   - `JWT_SECRET`：token 签名密钥（用 Secret 类型），至少 32 位随机字符，建议 48～64 位
+   - 可选：`OPENAI_API_KEY` 等 AI 配置、KV `RATE_LIMIT_STORAGE`、R2 `BACKUP_BUCKET`
+
+   创建向导里的环境变量只用于构建（`NODE_VERSION`）；运行时密钥统一在 Settings 里加，避免向导不保存的问题。
+
+7. **重新部署**：Deployments → 最新一条 → Retry deployment。新增绑定或变量后必须有一次新部署才生效。
+
+8. **验证**：打开 `https://<项目名>.pages.dev`，用管理员账号登录，新增一条书签并刷新页面，确认仍在；需要公开访问时确认设置里的「公开模式」已打开。
+
+9. **恢复数据**（可选）：登录 → 设置 → 数据 → 导入 JSON（会保留标签、备注、私密与时间字段）。
+
+10. 可选：Settings → Custom domains 绑定域名。
 
 ### 方式二：Wrangler CLI（可选）
 
@@ -116,17 +142,6 @@ npm run deploy           # 本地构建并直接上传；也可推送走 Git 构
 
 没有 `wrangler.toml` 也能按库名执行：`npx wrangler d1 execute <库名> --remote --file=schema.sql`（seed 同理）。
 
-### 构建配置（Dashboard → Settings → Build）
-
-| 项 | 值 |
-|----|-----|
-| Framework preset | None / Vite |
-| Build command | `npm run build` |
-| Build output directory | `dist` |
-| `NODE_VERSION` | `20` 或更高（本仓库测试用 `node:sqlite`，跑测试需 Node ≥ 22.5） |
-
-`wrangler.toml` 已被 gitignore，仓库内仅保留本地开发用；生产 D1 绑定、环境变量都在 Dashboard 中设置。
-
 ### 绑定与环境变量
 
 | 位置 | 名称 | 必填 | 说明 |
@@ -134,10 +149,12 @@ npm run deploy           # 本地构建并直接上传；也可推送走 Git 构
 | Bindings → D1 | `DB` | 是 | 主数据库 |
 | Variables and Secrets | `ADMIN_USERNAME` | 是 | 登录用户名 |
 | Variables and Secrets | `ADMIN_PASSWORD` | 是 | 登录密码（建议用 Secret） |
-| Variables and Secrets | `JWT_SECRET` | 是 | token 签名密钥（建议用 Secret） |
+| Variables and Secrets | `JWT_SECRET` | 是 | token 签名密钥（建议用 Secret），至少 32 位随机字符，建议 48～64 位 |
 | Variables and Secrets | `OPENAI_API_KEY` / `OPENAI_BASE_URL` / `OPENAI_MODEL` | 否 | AI 功能；也可登录后在设置页配置 |
 | Bindings → KV | `RATE_LIMIT_STORAGE` | 否 | 登录失败限流：同用户名 1 分钟 5 次；不绑定则不启用 |
 | Bindings → R2 | `BACKUP_BUCKET` | 否 | 备份功能 |
+
+`wrangler.toml` 已被 gitignore，仓库内仅保留本地开发用；生产 D1 绑定、环境变量都在 Dashboard 中设置。
 
 ## 数据库脚本（CLI 等价命令）
 
