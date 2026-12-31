@@ -95,21 +95,46 @@
                 <!-- 排序位置：只有编辑已有书签、且能算出位次时才有意义 -->
                 <div v-if="positionVisible" class="detail-section">
                   <div class="detail-section-title">位置</div>
-                  <div class="position-field">
-                    <span class="position-prefix">第</span>
-                    <input
-                      v-model.number="positionInput"
-                      type="number"
-                      inputmode="numeric"
-                      min="1"
-                      :max="positionTotal"
-                      class="position-input"
-                      :disabled="positionDisabled"
-                      v-tooltip="positionHint"
-                      @input="onPositionInput"
-                      @change="normalizePosition"
-                      @blur="normalizePosition"
-                    />
+                  <div class="position-field" :class="{ 'is-disabled': positionDisabled }" v-tooltip="positionHint">
+                    <svg class="position-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                      <path d="M4 6h10M4 12h7M4 18h4"/>
+                      <path d="M18 8v8"/>
+                      <path d="M15 13l3 3 3-3"/>
+                    </svg>
+                    <div class="position-stepper">
+                      <input
+                        v-model.number="positionInput"
+                        type="number"
+                        inputmode="numeric"
+                        min="1"
+                        :max="positionTotal"
+                        class="position-input"
+                        :disabled="positionDisabled"
+                        @input="onPositionInput"
+                        @change="normalizePosition"
+                        @blur="normalizePosition"
+                      />
+                      <div class="position-arrows">
+                        <button
+                          type="button"
+                          class="position-arrow"
+                          :disabled="positionDisabled || positionAtMin"
+                          aria-label="前移一位"
+                          @click="stepPosition(-1)"
+                        >
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>
+                        </button>
+                        <button
+                          type="button"
+                          class="position-arrow"
+                          :disabled="positionDisabled || positionAtMax"
+                          aria-label="后移一位"
+                          @click="stepPosition(1)"
+                        >
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg>
+                        </button>
+                      </div>
+                    </div>
                     <span class="position-suffix">/ 共 {{ positionTotal }} 位</span>
                   </div>
                 </div>
@@ -457,10 +482,24 @@ const positionHint = computed(() => {
   return '输入序号后保存，书签会移动到该位置'
 })
 
-// 位次基线变了（打开弹窗、改分类、数据刷新）且用户没动过输入时，跟随最新默认值
+// 位置输入的唯一同步入口：
+// - 分类变了 → 先清掉「已改过」标记，再落到新分类的默认位次（末尾）
+// - 其它基线变化（数据刷新）→ 只有用户没动过输入时才跟随
+// 拆成两个 watch 时，改分类同时也会让 total/defaultPosition 变化，两处各自写一遍值，容易互相覆盖。
+let lastPositionCategoryId = normalizeCatId(form.category_id)
 watch(
-  () => [positionTotal.value, defaultPosition.value, positionVisible.value].join('|'),
+  () => [
+    normalizeCatId(form.category_id),
+    positionTotal.value,
+    defaultPosition.value,
+    positionVisible.value
+  ].join('|'),
   () => {
+    const catId = normalizeCatId(form.category_id)
+    if (catId !== lastPositionCategoryId) {
+      lastPositionCategoryId = catId
+      positionDirty.value = false
+    }
     if (!positionVisible.value) {
       positionInput.value = null
       return
@@ -470,14 +509,20 @@ watch(
   { immediate: true }
 )
 
-// 改分类时清掉「已改过」标记，回到新分类的默认位次
-watch(
-  () => normalizeCatId(form.category_id),
-  () => {
-    positionDirty.value = false
-    positionInput.value = positionVisible.value ? defaultPosition.value : null
-  }
-)
+// 步进按钮的可用状态：到头就不再往同方向走
+const positionAtMin = computed(() => Number(positionInput.value) <= 1)
+const positionAtMax = computed(() => Number(positionInput.value) >= positionTotal.value)
+
+// 上下箭头：以当前输入为基准走一格，越界夹回 [1, total]，并标记为用户改过
+const stepPosition = (delta) => {
+  if (positionDisabled.value) return
+  const current = Number(positionInput.value)
+  const base = Number.isFinite(current) && current > 0 ? Math.trunc(current) : defaultPosition.value
+  const next = Math.min(Math.max(base + delta, 1), positionTotal.value)
+  if (next === positionInput.value) return
+  positionInput.value = next
+  positionDirty.value = true
+}
 
 const normalizePosition = () => {
   if (!positionVisible.value || positionInput.value === null || positionInput.value === '') return
@@ -1116,46 +1161,113 @@ defineExpose({ open })
 .position-field {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   height: 38px;
-  padding: 0 10px;
-  background: var(--nav-card-bg);
-  border: 1px solid var(--nav-border);
+  padding: 0 10px 0 9px;
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--nav-primary) 8%, var(--nav-card-bg)),
+    var(--nav-card-bg)
+  );
+  border: 1px solid color-mix(in srgb, var(--nav-primary) 22%, var(--nav-border));
   border-radius: 8px;
   font-size: 0.8125rem;
   color: var(--nav-text-secondary);
   white-space: nowrap;
+  transition: border-color 0.2s, box-shadow 0.2s;
 }
 
-.position-prefix,
+.position-field:focus-within {
+  border-color: color-mix(in srgb, var(--nav-primary) 55%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--nav-primary) 14%, transparent);
+}
+
+.position-field.is-disabled {
+  opacity: 0.62;
+}
+
+.position-icon {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  color: var(--nav-primary);
+  opacity: 0.85;
+}
+
+/* 数字 + 上下箭头包成一体，箭头贴着数字右缘，不额外占宽度 */
+.position-stepper {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  background: color-mix(in srgb, var(--nav-primary) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--nav-primary) 26%, transparent);
+  border-radius: 7px;
+  flex-shrink: 0;
+}
+
+.position-arrows {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.position-arrow {
+  width: 16px;
+  height: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: 3px;
+  color: var(--nav-text-secondary);
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.position-arrow:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--nav-primary) 20%, transparent);
+  color: var(--nav-primary);
+}
+
+.position-arrow:disabled {
+  opacity: 0.28;
+  cursor: not-allowed;
+}
+
+.position-arrow svg {
+  width: 10px;
+  height: 10px;
+}
+
 .position-suffix {
   flex-shrink: 0;
-  font-size: 0.75rem;
+  font-size: 0.7rem;
+  letter-spacing: -0.01em;
 }
 
 .position-input {
-  width: 48px;
+  width: 34px;
   min-width: 0;
   height: 26px;
-  padding: 0 4px;
+  padding: 0;
   text-align: center;
-  background: color-mix(in srgb, var(--nav-primary) 8%, transparent);
-  border: 1px solid color-mix(in srgb, var(--nav-primary) 32%, transparent);
-  border-radius: 6px;
-  color: var(--nav-text);
+  background: transparent;
+  border: none;
+  color: var(--nav-primary);
   font-family: inherit;
   font-size: 0.8125rem;
-  font-weight: 600;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .position-input:focus {
   outline: none;
-  border-color: var(--nav-primary);
-  background: var(--nav-card-bg);
 }
 
 .position-input:disabled {
-  opacity: 0.55;
   cursor: not-allowed;
 }
 
