@@ -187,16 +187,43 @@ const orderInfo = computed(() => {
 
 通过新 prop `orderInfo` 传给 `NavBookmarkEditModal`。
 
-**弹窗 UI**：在分类选择行下方加一行「排序」：
+**弹窗 UI**：放在 **URL 那一行**，作为与「URL」平级的字段格，**位置列窄、URL 列宽**。当前 URL 行是 `.detail-section.full-width`（`NavBookmarkEditModal.vue:58`），改成一行两格：
 
-```
-排序  [ 3 ] / 共 37 位
+```html
+<div class="detail-section-row">              <!-- 跨满两列 -->
+  <div class="detail-section">                <!-- URL：拿大头 -->
+    <div class="detail-section-title">URL</div>
+    <div class="input-with-btn"> ... 输入框 + 获取 + 打开 ... </div>
+  </div>
+  <div class="detail-section">                <!-- 位置：固定窄列 -->
+    <div class="detail-section-title">位置</div>
+    <div class="position-field">
+      <span class="position-prefix">第</span>
+      <input class="position-input" type="number" inputmode="numeric" :min="1" :max="total" />
+      <span class="position-suffix">/ 共 {{ total }} 位</span>
+    </div>
+  </div>
+</div>
 ```
 
-- 输入 1-based；只有编辑模式（有 `bookmark.id`）且 `orderInfo` 存在时显示。
-- `total <= 1` 时禁用输入。
-- 输入变化即 clamp 到 `1..total`（失焦时回写显示值）。
+```css
+.detail-section-row {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 180px;   /* URL 拿剩余宽度，位置固定窄列 */
+  gap: 12px;
+  align-items: start;
+}
+```
+
+桌面端（网格内容约 1090px）：URL 列约 900px、位置列 180px；URL 输入框从现在的约 860px 缩到约 690px（输入框里少显示约 20% 字符，仍够长 URL）。窄屏 `≤640px` 时 `.form-grid` 变单列，这行内部也要叠成一行：`@media (max-width: 640px) { .detail-section-row { grid-template-columns: 1fr; } }`——位置块自然落到 URL 下方，不用处理。
+
+- 位置格内容：`第 [ 数字框 ] / 共 N 位`，1-based；只有编辑模式（有 `bookmark.id`）且 `orderInfo` 存在时显示。
+- `total <= 1` 时禁用输入（只有自己，选无可选）。
+- 输入变化即 clamp 到 `1..total`（失焦时回写显示值）；数字框用 `type="number" inputmode="numeric"`，不做滑条/上移下移按钮。
 - 不加「置顶/置底」按钮（保持最小；如后续需要再补）。
+
+**改分类后的位次口径**（分母必须是「移动之后」的）：目标分类加自己之后的条数。例如目标分类原有 6 个书签，移进去后共 7 个，显示 `第 7 / 共 7 位`（默认在末尾，与后端「未传 position + 分类变 → 追加末尾」一致）；用户手改成 3 则 `第 3 / 共 7 位`。目标分类为空时显示 `第 1 / 共 1 位` 且输入禁用。因此 `orderInfo` 需要能反映**表单当前选中的分类**（`form.category_id`），而不只是书签原来的分类：未改分类时 `total` = 当前分类条数（含自己）、`index` = 自己当前位次；改了分类时 `total` = 目标分类条数 + 1、`index` = `total`。
 
 **提交**：`handleSave` 只在用户改过该值时才带 `position`（`index - 1`），否则不传（后端「不传就不动」）。`index` 用 1-based 输入值，提交前先 clamp 到 `1..total`。注意：**分类也变了时，即使没改过位置数字，也要带 `position`**（用新分类的末尾 `total - 1` 或让前端把新分类的位次算出来），否则后端按「未传 + 分类变了 → 追加末尾」虽一致，但前端无法预知旧兄弟列表；建议统一走「分类变化 = 显式传新分类的目标下标」，减少后端歧义。
 
@@ -229,6 +256,7 @@ export function applyMove(list, movingId, targetCategoryId, targetIndex) → 新
 | 不传 position、分类变 | 追加到目标分类末尾；旧分类重排为 0..m-1 |
 | position 越界（-3 / 999） | 夹到 `[0, n]`，返回实际最终位置 |
 | 分类只有 1 条 | position 固定 0，弹窗输入禁用 |
+| 改分类到有 6 条的分类 | 位置格显示 `第 7 / 共 7 位`（目标分类 6 + 自己），默认追加末尾 |
 | position 非整数（1.5、"a"） | 400，前端不可能发（前端已取整），仅防手调 |
 | 书签不存在 | 404（现状不变） |
 | 未登录 | 401（中间件拦截，现状不变） |
