@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
-import { nextBookmarkPosition } from '../functions/api/bookmarks/_shared.js'
+import { nextPositionAfter } from '../functions/api/_positions.js'
 import { onRequestGet, onRequestPost } from '../functions/api/bookmarks/index.js'
 
 const schema = readFileSync(new URL('../schema.sql', import.meta.url), 'utf8')
@@ -41,12 +41,12 @@ function createDb() {
   return db
 }
 
-test('nextBookmarkPosition：MAX(position)=0 时返回 1，而不是继续写 0', () => {
-  assert.equal(nextBookmarkPosition(0), 1)
-  assert.equal(nextBookmarkPosition(-1), 0)
-  assert.equal(nextBookmarkPosition(null), 0)
-  assert.equal(nextBookmarkPosition(undefined), 0)
-  assert.equal(nextBookmarkPosition(5), 6)
+test('nextPositionAfter：MAX(position)=0 时返回 1，而不是继续写 0', () => {
+  assert.equal(nextPositionAfter(0), 1)
+  assert.equal(nextPositionAfter(-1), 0)
+  assert.equal(nextPositionAfter(null), 0)
+  assert.equal(nextPositionAfter(undefined), 0)
+  assert.equal(nextPositionAfter(5), 6)
 })
 
 test('POST /api/bookmarks：分类内已有 position=0 时新书签追加到 1', async () => {

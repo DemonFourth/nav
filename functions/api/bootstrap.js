@@ -29,7 +29,7 @@ export async function onRequestGet(context) {
       return json({ categories: [], tags: [], generatedAt: Date.now() });
     }
 
-    const categorySql = 'SELECT * FROM categories ORDER BY depth, position';
+    const categorySql = 'SELECT * FROM categories ORDER BY depth, position, id';
 
     const tagSql =
       "SELECT tags, category_id FROM bookmarks WHERE tags IS NOT NULL AND tags != ''" +

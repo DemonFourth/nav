@@ -1,6 +1,6 @@
 // POST batch import bookmarks and categories
 import { buildCategoryInsertValues, buildBookmarkInsertValues } from './import-shared.js';
-import { nextBookmarkPosition } from './bookmarks/_shared.js';
+import { nextPositionAfter } from './_positions.js';
 
 export async function onRequestPost(context) {
   const { request, env } = context;
@@ -143,7 +143,7 @@ export async function onRequestPost(context) {
       const result = await env.DB.prepare(
         'SELECT COALESCE(MAX(position), -1) as maxPos FROM bookmarks WHERE category_id = ?'
       ).bind(categoryId).first();
-      categoryPositions[categoryId] = nextBookmarkPosition(result.maxPos);
+      categoryPositions[categoryId] = nextPositionAfter(result.maxPos);
     }
     
     // 5. 准备批量插入的书签数据

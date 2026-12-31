@@ -37,7 +37,7 @@ export async function onRequestPost(context) {
     // 获取所有数据
     // 1. 获取分类
     const categoriesResult = await env.DB.prepare(
-      'SELECT * FROM categories ORDER BY depth, position'
+      'SELECT * FROM categories ORDER BY depth, position, id'
     ).all();
     
     // 2. 获取书签（包括私密书签，因为这是备份）

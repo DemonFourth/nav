@@ -1,3 +1,5 @@
+import { nextPositionAfter } from '../_positions.js';
+
 // PUT update category (support nested structure)
 export async function onRequestPut(context) {
   const { request, env, params } = context;
@@ -85,7 +87,7 @@ export async function onRequestPut(context) {
       const { position: maxPosition } = newParentId
         ? await env.DB.prepare(query).bind(newParentId).first()
         : await env.DB.prepare(query).first();
-      newPosition = (maxPosition || -1) + 1;
+      newPosition = nextPositionAfter(maxPosition);
     }
     
     // 处理 is_private
@@ -259,4 +261,3 @@ export async function onRequestDelete(context) {
     });
   }
 }
-

@@ -1,4 +1,5 @@
-import { getUrlComparisonVariants, nextBookmarkPosition } from './_shared.js';
+import { getUrlComparisonVariants } from './_shared.js';
+import { nextPositionAfter } from '../_positions.js';
 import { loadHiddenCategoryIds, filterVisibleRows } from '../_visibility.js';
 
 // GET all bookmarks
@@ -162,7 +163,7 @@ export async function onRequestPost(context) {
       'SELECT COALESCE(MAX(position), -1) as position FROM bookmarks WHERE category_id = ?'
     ).bind(category_id).first();
     
-    const newPosition = nextBookmarkPosition(maxPosition);
+    const newPosition = nextPositionAfter(maxPosition);
     const isPrivate = is_private ? 1 : 0;
     
     const result = await env.DB.prepare(

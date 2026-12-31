@@ -1,4 +1,5 @@
 import { buildHiddenCategoryIds, filterVisibleRows } from '../_visibility.js';
+import { nextPositionAfter } from '../_positions.js';
 
 // GET all categories with tree structure
 export async function onRequestGet(context) {
@@ -24,7 +25,7 @@ export async function onRequestGet(context) {
     }
     
     const { results } = await env.DB.prepare(
-      'SELECT * FROM categories ORDER BY depth, position'
+      'SELECT * FROM categories ORDER BY depth, position, id'
     ).all();
 
     const hiddenIds = isAuthenticated ? null : buildHiddenCategoryIds(results || []);
@@ -103,7 +104,7 @@ export async function onRequestPost(context) {
       ? await env.DB.prepare(query).bind(parent_id).first()
       : await env.DB.prepare(query).first();
     
-    const newPosition = (maxPosition || -1) + 1;
+    const newPosition = nextPositionAfter(maxPosition);
     
     const isPrivate = is_private ? 1 : 0;
     
@@ -136,4 +137,3 @@ export async function onRequestPost(context) {
     });
   }
 }
-
