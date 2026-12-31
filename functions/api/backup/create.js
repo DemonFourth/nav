@@ -42,7 +42,7 @@ export async function onRequestPost(context) {
     
     // 2. 获取书签（包括私密书签，因为这是备份）
     const bookmarksResult = await env.DB.prepare(
-      'SELECT * FROM bookmarks ORDER BY category_id, position'
+      'SELECT * FROM bookmarks ORDER BY category_id, position, id'
     ).all();
     
     // 3. 获取设置（包括所有设置，但排除敏感信息）
@@ -134,4 +134,3 @@ export async function onRequestPost(context) {
     });
   }
 }
-

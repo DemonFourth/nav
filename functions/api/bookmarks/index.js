@@ -79,7 +79,8 @@ export async function onRequestGet(context) {
       query += ` WHERE b.is_private = 0`;
     }
     
-    query += ` ORDER BY b.category_id, b.position`;
+    // position 相同时用 id 兜底：历史数据大量 position=0，没有兜底时同组顺序由查询计划决定
+    query += ` ORDER BY b.category_id, b.position, b.id`;
     
     const { results } = await env.DB.prepare(query).all();
 
@@ -182,4 +183,3 @@ export async function onRequestPost(context) {
     });
   }
 }
-

@@ -90,7 +90,7 @@ export async function onRequestGet(context) {
 
     // 查询数据
     const { results } = await env.DB.prepare(
-      `SELECT ${returnFields} FROM bookmarks b LEFT JOIN categories c ON b.category_id = c.id ${where} ORDER BY b.category_id, b.position LIMIT ? OFFSET ?`
+      `SELECT ${returnFields} FROM bookmarks b LEFT JOIN categories c ON b.category_id = c.id ${where} ORDER BY b.category_id, b.position, b.id LIMIT ? OFFSET ?`
     ).bind(...bindings, limit, offset).all()
 
     return new Response(JSON.stringify({
