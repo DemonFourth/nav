@@ -150,3 +150,20 @@ test('子分类继承父分类映射并保留描述', async () => {
   assert.equal(bookmark.category_id, child.id)
   assert.equal(bookmark.tags, 'x')
 })
+
+test('分类内已有 position=0 的书签时，导入的书签继续递增而不是写 0', async () => {
+  const db = createDb()
+  const env = { DB: createD1(db) }
+  db.exec("INSERT INTO categories (id, name, position) VALUES (1, '既有分类', 0)")
+  db.exec("INSERT INTO bookmarks (name, url, category_id, position) VALUES ('旧', 'https://old.test', 1, 0)")
+
+  const result = await runImport(env, {
+    categories: [{ id: 10, name: '既有分类', position: 0, parent_id: null, depth: 0 }],
+    bookmarks: [{ name: '新', url: 'https://new.test', category_id: 10 }]
+  })
+
+  assert.equal(result.status, 200)
+  assert.equal(result.body.imported.bookmarks, 1)
+  const row = db.prepare("SELECT position FROM bookmarks WHERE url = 'https://new.test'").get()
+  assert.equal(row.position, 1)
+})

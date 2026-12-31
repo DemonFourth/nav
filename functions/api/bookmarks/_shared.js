@@ -48,3 +48,9 @@ export function getUrlComparisonVariants(rawUrl) {
 
   return Array.from(variants);
 }
+
+// 计算分类内下一个书签 position。
+// 不能写成 (maxPosition || -1)：MAX(position) 为 0 时会被当成缺省，导致新书签一直写 0 与已有项并列。
+export function nextBookmarkPosition(maxPosition) {
+  return (maxPosition ?? -1) + 1;
+}
