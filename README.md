@@ -180,6 +180,31 @@ npx wrangler d1 execute bookmark-db --remote --file=backup.sql
 
 - 旧的 `schema.sql` 曾是含个人数据与 AI 配置的全量快照，现已改为 DDL-only；用它初始化新库不会带入任何数据。
 
+### 从旧数据恢复后：补跑 position 归一化（007 / 008）
+
+历史版本写 `position` 用的是 `(MAX(position) || -1) + 1`：当某个分类（书签）或父级（分类）下最大 position 恰好是 `0` 时，`0 || -1` 会被当成缺省，新条目继续写 `0`，于是同组大量并列、顺序没有查询层面的保证。该逻辑已在书签与分类的**创建、导入**路径修复（统一走 `functions/api/_positions.js` 的 `nextPositionAfter`），查询侧也统一加了 `id` 兜底。
+
+但**恢复旧数据会把并列带回来**：旧版本导出的 JSON（分类 position 原样写入）、旧 D1 导出回灌。恢复后补跑一次归一化即可（两条都幂等，重复执行结果不变）：
+
+```bash
+npx wrangler d1 execute bookmark-db --remote --file=migrations/007_normalize_bookmark_positions.sql
+npx wrangler d1 execute bookmark-db --remote --file=migrations/008_normalize_category_positions.sql
+```
+
+也可以在 D1 控制台直接粘贴两个迁移文件里的 `WITH ranked AS (...) UPDATE ...`。
+
+- 只重写 `position` 一列，按 `(position, id)` 重排为 `0..n-1`，**保留已手工拖拽过的顺序**；不改 id、不改内容、不碰 `updated_at`。
+- 注意 `db:init:local` / `db:init:remote` **不包含**这两个文件（全新环境没有历史数据，不需要）。
+
+验证（两个查询都应返回 `0`）：
+
+```sql
+SELECT COUNT(*) FROM (SELECT category_id, position FROM bookmarks GROUP BY category_id, position HAVING COUNT(*)>1);
+SELECT COUNT(*) FROM (SELECT COALESCE(parent_id, -1) AS p, position FROM categories GROUP BY p, position HAVING COUNT(*)>1);
+```
+
+> 匿名访问 `/api/bookmarks`、`/api/categories` 会过滤掉私密行，所以按公开接口看到的 position 可能有「空洞」——那是私密数据占位，不是迁移漏了；以数据库全表的上面两个查询为准。
+
 ## 浏览器扩展
 
 ```bash
