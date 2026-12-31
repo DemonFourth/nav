@@ -1,0 +1,205 @@
+# 书签编辑弹窗内直接输入排序位置（设计稿）
+
+- 日期：2026-12-31
+- 状态：待实施（供新会话按此执行）
+- 相关既有改动：`14d95f0`（排序加 id 兜底）、`12b5fba` / `cd6fd9f`（position=0 bug 修复 + 007/008 归一化迁移）
+
+## 1. 背景与目标
+
+目前调整同一分类内书签顺序只能靠拖拽（`NavCardGrid` → `POST /api/reorder`）。拖拽在长列表里难定位，且原生 HTML5 拖拽期间无法滚轮滚动（已知限制）。
+
+目标：在 nav 模式的**书签编辑弹窗**里直接看到「第 N 位 / 共 M 位」，改数字保存后该书签移动到该位置，其余书签顺序顺移，效果与拖拽一致。
+
+成功判据：
+
+- 输入 1 保存后，该书签出现在当前分类第一位；刷新页面顺序保持。
+- 全分类 position 始终是 `0..n-1` 无并列、无空洞（与拖拽后的状态一致）。
+- 保存仍只发 1 次 PUT（后台静默同步 GET 沿用现有逻辑），不新增接口、不新增请求。
+
+## 2. 现状（代码级依据）
+
+| 事项 | 现状 |
+|---|---|
+| position 字段 | `schema.sql:22`，`NOT NULL DEFAULT 0` |
+| 排序 | `functions/api/bookmarks/index.js:83`（`ORDER BY category_id, position, id`）、`search.js:93`、`backup/create.js:45` |
+| 新建写入 | `bookmarks/index.js:167`，用 `nextPositionAfter()` 算 `MAX+1` |
+| 拖拽写入 | `functions/api/reorder.js:12-17`，整组 `UPDATE bookmarks SET position = ? WHERE id = ?` |
+| 导入写入 | `functions/api/import.js:177`，按分类递增 |
+| 批量移动写入 | `functions/api/batch-operations.js:116`，追加到目标分类末尾 |
+| **编辑弹窗保存** | `functions/api/bookmarks/[id].js:9` 只解构 8 个字段，`:69` 的 UPDATE **不含 position** |
+| 弹窗表单 | `src/components/NavBookmarkEditModal.vue:36-228`，8 个字段；props 仅 `show / categoryOptions / allTags` |
+| 保存链路 | `NavItemView.vue:635 handleSaveBookmark`：本地乐观更新 → `updateBookmark()` → 成功后台静默 `fetchData`，失败回滚单条 |
+
+结论：position 的数据线是通的，**唯一不认 position 的写入路径就是编辑接口 PUT**。因此本功能必须改后端；顺带修掉「编辑时改分类但 position 不动」的既有隐患（会把旧分类的位置带进新分类，可能并列或越界）。
+
+## 3. 非目标
+
+- 不改拖拽交互，不改 `/api/reorder` 语义。
+- 不做分类菜单的 position 编辑（入口与书签不同，后续单独评估）。
+- 不改导出 JSON 格式与顺序（导出跟随 API 顺序，自动受益）。
+- 不做「跨分类批量指定位置」。
+- 不引入新的 API 端点。
+
+## 4. 方案对比
+
+| 方案 | 做法 | 代价 | 结论 |
+|---|---|---|---|
+| **A（选定）** | PUT 接受可选 `position`；服务端一个 `env.DB.batch` 事务内完成「改名等字段 + 目标分类重排 + 旧分类重排」 | 后端 1 文件为主 | 一次请求、与拖拽结果一致、能同时处理换分类 |
+| B | 前端先 PUT 字段，再 `POST /api/reorder` 全量写 position | 两次请求；可能「字段存了、顺序没存」的中间态 | 备选，代码少但一致性差 |
+| C | 只 `UPDATE` 该行的 position | 两行代码 | **排除**：立刻产生并列/空洞，破坏 007/008 已修好的约束 |
+
+选 A：结果确定、事务保证、请求数与现在的编辑完全一致。D1 的 `batch` 是单事务，任一语句失败全部回滚（见 Cloudflare D1 文档 `batch()`）。
+
+## 5. 设计
+
+### 5.1 接口
+
+`PUT /api/bookmarks/:id`（现有端点，鉴权走现有中间件，未登录 401）
+
+请求体新增可选字段：
+
+```jsonc
+{
+  "name": "...", "url": "...", "category_id": 174, "description": "...",
+  "icon": "...", "is_private": false, "tags": "...", "notes": "...",
+  "position": 0   // 可选，0-based，目标分类内的最终下标；整数
+}
+```
+
+语义：
+
+- **不传 `position`**：不改变相对顺序（与现在行为一致）；但若 `category_id` 变了，追加到目标分类末尾（修既有隐患）。
+- **传了 `position`**：该书签最终位于目标分类的第 `position` 位（0-based），越界一律夹到 `[0, n]`（`n` = 目标分类除自己以外的条数）。
+- `category_id` 与 `position` 同时变：以「新分类里的第 position 位」为准。
+
+响应（新增两个便于前端同步的字段，向后兼容）：
+
+```jsonc
+{ "success": true, "category_id": 174, "position": 3 }
+```
+
+校验：`position` 必须是整数（`Number.isInteger`），否则 400 `position 必须是整数`。
+
+### 5.2 服务端算法
+
+1. 读取自身：`SELECT id, category_id, position FROM bookmarks WHERE id = ?`，不存在 → 404。
+2. 确定目标分类 `targetCategoryId = body.category_id ?? existing.category_id`。
+3. 执行字段 UPDATE（沿用现有语句，**不加 position**）。
+4. 取目标分类兄弟（排除自己）：`SELECT id FROM bookmarks WHERE category_id = ? AND id != ? ORDER BY position, id`。
+5. 计算插入下标：
+   - 传了 `position`：`idx = clamp(position, 0, siblings.length)`；
+   - 未传、分类未变：`idx` = 自己在原排序中的位置（相对顺序不变）；
+   - 未传、分类变了：`idx = siblings.length`（追加末尾）。
+6. 用纯函数生成整组新顺序：`planReorder(siblings, idx)` → `[{ id, position: 0..n }]`（含自己），目标分类整组重写。
+7. 若 `targetCategoryId !== existing.category_id`：取旧分类剩余行 `ORDER BY position, id`，同样整组重写 `0..m-1`。
+8. 所有 UPDATE 语句放进一个 `env.DB.batch([...])`：字段 UPDATE + 目标分类重排 + 旧分类重排，单事务。
+9. 返回 `{ success, category_id, position }`（position 为该书签最终值）。
+
+纯函数放 `functions/api/_positions.js`（该文件已存在，承接 `nextPositionAfter`）：
+
+```js
+// rows: [{ id }]，按当前顺序排好；insertIndex: 自己插入的位置
+export function planReorder(rows, movingId, insertIndex) → [{ id, position }]
+```
+
+对空分类（`siblings.length === 0`）返回 `[{ id: movingId, position: 0 }]`。
+
+### 5.3 事务与容量
+
+- `DB.batch` 单事务；D1 对各语句单独套用「单条 SQL 100KB」等限制，`batch` 本身计为一次查询，无语句数硬上限。本库单分类最多几十条，无需分片；若将来单分类上千条，再按 500 条分片（分片会失去整体事务性，届时需重新评估）。
+
+### 5.4 前端
+
+**位置信息从哪来**：不能用「当前可见列表」下标（标签筛选/搜索结果时列表不完整，会算错）。由 `NavItemView` 用**全量** `bookmarks.value` 计算：
+
+```js
+const orderInfo = computed(() => {
+  const id = detailBookmark.value?.id
+  if (!id) return null
+  const catId = normalizeCategoryId(detailBookmark.value.category_id)
+  const siblings = bookmarks.value
+    .filter(b => normalizeCategoryId(b.category_id) === catId)
+    .sort((a, b) => a.position - b.position || a.id - b.id)
+  const idx = siblings.findIndex(b => b.id === id)
+  return idx < 0 ? null : { index: idx + 1, total: siblings.length }  // 1-based
+})
+```
+
+通过新 prop `orderInfo` 传给 `NavBookmarkEditModal`。
+
+**弹窗 UI**：在分类选择行下方加一行「排序」：
+
+```
+排序  [ 3 ] / 共 37 位
+```
+
+- 输入 1-based；只有编辑模式（有 `bookmark.id`）且 `orderInfo` 存在时显示。
+- `total <= 1` 时禁用输入。
+- 输入变化即 clamp 到 `1..total`（失焦时回写显示值）。
+- 不加「置顶/置底」按钮（保持最小；如后续需要再补）。
+
+**提交**：`handleSave` 只在用户改过该值时才带 `position`（`index - 1`），否则不传（后端「不传就不动」）。
+
+**本地乐观更新 + 回滚**：`handleSaveBookmark` 现在只快照单条。改为：保存前快照涉及的整组（当前分类 + 目标分类）的 `id → position`，本地按同一规则重排 `bookmarks.value`（把该项移到目标下标，其余顺移并重写 0..n-1）；失败时按整组快照回滚。前端重排写成 `src/utils/bookmarkOrder.js` 的纯函数，便于 Node 单测：
+
+```js
+export function applyMove(list, movingId, targetCategoryId, targetIndex) → 新数组
+```
+
+**Toast**：完成文案在现有 `已同步` 基础上追加 ` · 已移到第 N 位`（与「已移动到『X』」并列时，分类变化优先显示分类文案）。
+
+### 5.5 与缓存/同步的关系
+
+- 保存成功后仍走现有后台静默 `fetchData({ forceRefresh: true, silent: true })`，不阻塞弹窗关闭。
+- 不新增全量刷新点；顺序的正确性由服务端保证，前端乐观更新只为即时反馈。
+
+## 6. 边界与错误处理
+
+| 场景 | 预期行为 |
+|---|---|
+| 不传 position、分类不变 | 顺序不变，行为同现在 |
+| 不传 position、分类变 | 追加到目标分类末尾；旧分类重排为 0..m-1 |
+| position 越界（-3 / 999） | 夹到 `[0, n]`，返回实际最终位置 |
+| 分类只有 1 条 | position 固定 0，弹窗输入禁用 |
+| position 非整数（1.5、"a"） | 400，前端不可能发（前端已取整），仅防手调 |
+| 书签不存在 | 404（现状不变） |
+| 未登录 | 401（中间件拦截，现状不变） |
+| 两处并发保存同一分类 | 后写覆盖前者；结果仍是 `0..n-1`（因为每次都整组重写），不会留下并列 |
+| 目标分类不存在 | 现状不校验 category_id 外键；本次不新增校验（外键在 schema 有声明，但 D1 默认不强制）。保持现状，不扩大改动面 |
+
+## 7. 测试计划
+
+新增 `tests/bookmark-position-edit.test.js`（`node --test`，沿用 `tests/bookmark-position.test.js` 的 D1 内存替身）：
+
+1. `planReorder` 纯函数：首/中/尾插入、单元素、insertIndex 越界夹取。
+2. PUT `position=0`：移到最前，其余顺移，整组 `0..n-1` 无并列。
+3. PUT `position=999`：落到底部，返回实际位置。
+4. PUT 不传 position：顺序不变。
+5. PUT 改分类不带 position：追加目标分类末尾；旧分类重排无空洞。
+6. PUT 改分类带 position：落在新分类指定位置。
+7. PUT `position=1.5`：400。
+8. 其余字段（name/url/tags/notes/is_private）随本次保存正常写入，不受重排影响。
+
+前端纯函数 `applyMove` 单测并入同一文件或 `tests/bookmark-order.test.js`，并挂到 `npm run test:position`。
+
+验证命令：`npm run test:position`、`npm run test:api`、`npm run test:import`、`npm run build`。
+
+手动验证（需登录）：改数值保存 → 卡片位置立即变化 → 刷新后保持 → 拖拽仍正常 → 标签筛选态下弹窗显示的位次仍是分类内真实位次。
+
+## 8. 风险与已知限制
+
+- **筛选态位次**：必须用全量数据算，否则标签筛选/搜索时显示的「第 N 位」是筛选结果的位次。设计已规避。
+- **乐观更新范围变大**：从单条回滚变成整组回滚，要确保快照包含自己与所有受影响的兄弟。
+- **分类菜单未覆盖**：本次只做书签；分类 position 的编辑入口后续单独评估。
+- **移动端数字输入**：小键盘输入，仍是可用方案；不做滑条/上下移按钮。
+- **不改变 id**：排序只动 position，id 语义不变（见 2026-12-31 迁移说明）。
+
+## 9. 实施顺序（每步可独立验证）
+
+1. `functions/api/_positions.js` 增加 `planReorder` + 单测（TDD）。
+2. `functions/api/bookmarks/[id].js` 接入 position 语义与 batch 重排 + 集成测试。
+3. `src/utils/bookmarkOrder.js` 增加 `applyMove` + 单测。
+4. `NavBookmarkEditModal.vue` 加「排序」输入 + `orderInfo` prop。
+5. `NavItemView.vue` 计算 `orderInfo`、快照整组、乐观重排、失败回滚、toast 文案。
+6. 跑全部相关测试与 `npm run build`，浏览器手动验证。
+7. AGENTS.md 补一节「书签排序位置编辑」说明；一个 commit 一件事，不 push。
