@@ -55,39 +55,63 @@
                 </div>
               </div>
 
-              <div class="detail-section full-width">
-                <div class="detail-section-title">URL</div>
-                <div class="input-with-btn">
-                  <input v-model="form.url" type="text" class="detail-input" placeholder="https://..." />
-                  <button
-                    type="button"
-                    class="fetch-meta-btn"
-                    :class="{ 'is-fetching': fetchingMetadata }"
-                    :disabled="!form.url || fetchingMetadata"
-                    @click="fetchMetadata"
-                    v-tooltip="fetchingMetadata ? '正在获取网页标题与描述…' : '从网页获取标题与描述，只填入空字段'"
-                  >
-                    <div v-if="fetchingMetadata" class="mini-spinner"></div>
-                    <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <path d="M12 13v8"/>
-                      <path d="M8 17l4 4 4-4"/>
-                      <path d="M20 16.7A5 5 0 0 0 18 7h-1.3A8 8 0 1 0 4 15.3"/>
-                    </svg>
-                    <span class="fetch-meta-label">{{ fetchingMetadata ? '获取中' : '获取' }}</span>
-                  </button>
-                  <button
-                    v-if="form.url"
-                    type="button"
-                    class="url-open-btn"
-                    @click="openUrl(form.url)"
-                    v-tooltip="'在新标签页中打开'"
-                  >
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
-                      <polyline points="15 3 21 3 21 9"/>
-                      <line x1="10" y1="14" x2="21" y2="3"/>
-                    </svg>
-                  </button>
+              <div class="detail-section-row">
+                <div class="detail-section">
+                  <div class="detail-section-title">URL</div>
+                  <div class="input-with-btn">
+                    <input v-model="form.url" type="text" class="detail-input" placeholder="https://..." />
+                    <button
+                      type="button"
+                      class="fetch-meta-btn"
+                      :class="{ 'is-fetching': fetchingMetadata }"
+                      :disabled="!form.url || fetchingMetadata"
+                      @click="fetchMetadata"
+                      v-tooltip="fetchingMetadata ? '正在获取网页标题与描述…' : '从网页获取标题与描述，只填入空字段'"
+                    >
+                      <div v-if="fetchingMetadata" class="mini-spinner"></div>
+                      <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M12 13v8"/>
+                        <path d="M8 17l4 4 4-4"/>
+                        <path d="M20 16.7A5 5 0 0 0 18 7h-1.3A8 8 0 1 0 4 15.3"/>
+                      </svg>
+                      <span class="fetch-meta-label">{{ fetchingMetadata ? '获取中' : '获取' }}</span>
+                    </button>
+                    <button
+                      v-if="form.url"
+                      type="button"
+                      class="url-open-btn"
+                      @click="openUrl(form.url)"
+                      v-tooltip="'在新标签页中打开'"
+                    >
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
+                        <polyline points="15 3 21 3 21 9"/>
+                        <line x1="10" y1="14" x2="21" y2="3"/>
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- 排序位置：只有编辑已有书签、且能算出位次时才有意义 -->
+                <div v-if="positionVisible" class="detail-section">
+                  <div class="detail-section-title">位置</div>
+                  <div class="position-field">
+                    <span class="position-prefix">第</span>
+                    <input
+                      v-model.number="positionInput"
+                      type="number"
+                      inputmode="numeric"
+                      min="1"
+                      :max="positionTotal"
+                      class="position-input"
+                      :disabled="positionDisabled"
+                      v-tooltip="positionHint"
+                      @input="onPositionInput"
+                      @change="normalizePosition"
+                      @blur="normalizePosition"
+                    />
+                    <span class="position-suffix">/ 共 {{ positionTotal }} 位</span>
+                  </div>
                 </div>
               </div>
 
@@ -264,7 +288,9 @@ import { fetchPageMetadata } from '@/utils/pageMetadata'
 const props = defineProps({
   show: { type: Boolean, default: false },
   categoryOptions: { type: Array, default: () => [] },
-  allTags: { type: Array, default: () => [] }
+  allTags: { type: Array, default: () => [] },
+  // 全量书签：位次必须按完整数据算，可见列表在标签筛选/搜索态下不完整
+  allBookmarks: { type: Array, default: () => [] }
 })
 
 const emit = defineEmits(['close', 'save', 'delete'])
@@ -384,6 +410,87 @@ const handleDocumentMouseDown = (e) => {
 
 const isEdit = computed(() => !!internalBookmark.value)
 
+// ---------- 排序位置 ----------
+// 1-based 的输入值；null 表示「用户没动过」，保存时不传 position。
+const positionInput = ref(null)
+const positionDirty = ref(false)
+
+const normalizeCatId = (value) => (value === '' || value == null ? null : Number(value))
+
+// 当前表单选中的分类下、按展示顺序排好的书签
+const categorySiblings = computed(() => {
+  const catId = normalizeCatId(form.category_id)
+  return props.allBookmarks
+    .filter(b => normalizeCatId(b.category_id) === catId)
+    .sort((a, b) => (a.position ?? 0) - (b.position ?? 0) || a.id - b.id)
+})
+
+const isCategoryChanged = computed(
+  () => normalizeCatId(form.category_id) !== normalizeCatId(internalBookmark.value?.category_id)
+)
+
+// 分母永远是「移动之后」的条数：改分类时要 +1（自己还没进去）
+const positionTotal = computed(() => {
+  const siblings = categorySiblings.value
+  const total = siblings.length + (isCategoryChanged.value ? 1 : 0)
+  return total > 0 ? total : 0
+})
+
+// 默认落点：没改分类就是自己当前位次；改分类则落在目标分类末尾
+const defaultPosition = computed(() => {
+  if (isCategoryChanged.value) return positionTotal.value
+  const id = internalBookmark.value?.id
+  const idx = categorySiblings.value.findIndex(b => b.id === id)
+  return idx < 0 ? 1 : idx + 1
+})
+
+const positionVisible = computed(
+  () => isEdit.value && positionTotal.value > 0 && !!internalBookmark.value?.id
+)
+
+// 只有一条时无处可调
+const positionDisabled = computed(() => positionTotal.value <= 1)
+
+const positionHint = computed(() => {
+  if (positionDisabled.value) return '该分类只有这一条书签，无需调整位置'
+  if (isCategoryChanged.value) return '已切换分类：默认放在末尾，可改数字指定位置'
+  return '输入序号后保存，书签会移动到该位置'
+})
+
+// 位次基线变了（打开弹窗、改分类、数据刷新）且用户没动过输入时，跟随最新默认值
+watch(
+  () => [positionTotal.value, defaultPosition.value, positionVisible.value].join('|'),
+  () => {
+    if (!positionVisible.value) {
+      positionInput.value = null
+      return
+    }
+    if (!positionDirty.value) positionInput.value = defaultPosition.value
+  },
+  { immediate: true }
+)
+
+// 改分类时清掉「已改过」标记，回到新分类的默认位次
+watch(
+  () => normalizeCatId(form.category_id),
+  () => {
+    positionDirty.value = false
+    positionInput.value = positionVisible.value ? defaultPosition.value : null
+  }
+)
+
+const normalizePosition = () => {
+  if (!positionVisible.value || positionInput.value === null || positionInput.value === '') return
+  const total = positionTotal.value
+  const numeric = Math.trunc(Number(positionInput.value))
+  const clamped = Number.isNaN(numeric) ? 1 : Math.min(Math.max(numeric, 1), total)
+  if (clamped !== positionInput.value) positionInput.value = clamped
+}
+
+const onPositionInput = () => {
+  positionDirty.value = true
+}
+
 const selectedCategoryName = computed(() => {
   if (!form.category_id) return ''
   const cat = props.categoryOptions.find(c => c.id === form.category_id)
@@ -460,6 +567,8 @@ const applyPendingMeta = () => {
 
 const open = (bookmark, options = {}) => {
   internalBookmark.value = bookmark
+  positionDirty.value = false
+  positionInput.value = null
   if (bookmark) {
     form.name = bookmark.name || ''
     form.url = bookmark.url || ''
@@ -588,6 +697,17 @@ const handleSave = () => {
     is_private: form.is_private,
     icon: form.icon.trim()
   }
+
+  // 只在用户真改过位置时才带 position（1-based 输入 → 0-based 下标）。
+  // 换分类时即使没改数字也带上：前端已按新分类算好默认落点（末尾），
+  // 显式传下去会与后端「未传 + 分类变了 → 追加末尾」得到同一结果，但语义更明确。
+  if (positionVisible.value && (positionDirty.value || isCategoryChanged.value)) {
+    const total = positionTotal.value
+    const numeric = Math.trunc(Number(positionInput.value))
+    const clamped = Number.isNaN(numeric) ? total : Math.min(Math.max(numeric, 1), total)
+    formData.position = clamped - 1
+  }
+
   emit('save', internalBookmark.value, formData)
 }
 
@@ -979,6 +1099,73 @@ defineExpose({ open })
 
 .detail-section {
   margin-bottom: 0;
+}
+
+/* URL 与位置共处一行：URL 拿剩余宽度，位置固定窄列 */
+.detail-section-row {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 180px;
+  gap: 12px;
+  align-items: start;
+}
+
+.position-field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 10px;
+  background: var(--nav-card-bg);
+  border: 1px solid var(--nav-border);
+  border-radius: 8px;
+  font-size: 0.8125rem;
+  color: var(--nav-text-secondary);
+  white-space: nowrap;
+}
+
+.position-prefix,
+.position-suffix {
+  flex-shrink: 0;
+  font-size: 0.75rem;
+}
+
+.position-input {
+  width: 48px;
+  min-width: 0;
+  height: 26px;
+  padding: 0 4px;
+  text-align: center;
+  background: color-mix(in srgb, var(--nav-primary) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--nav-primary) 32%, transparent);
+  border-radius: 6px;
+  color: var(--nav-text);
+  font-family: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.position-input:focus {
+  outline: none;
+  border-color: var(--nav-primary);
+  background: var(--nav-card-bg);
+}
+
+.position-input:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* 去掉数字框在 Chromium 下的上下箭头，窄列里它们会挤掉数字 */
+.position-input::-webkit-outer-spin-button,
+.position-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.position-input {
+  appearance: textfield;
+  -moz-appearance: textfield;
 }
 
 .detail-section-title {
@@ -1653,6 +1840,11 @@ defineExpose({ open })
   }
 
   .form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  /* 单列时位置块落到 URL 下方，避免把 URL 输入框挤没 */
+  .detail-section-row {
     grid-template-columns: 1fr;
   }
 

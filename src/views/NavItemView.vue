@@ -127,6 +127,7 @@
       :show="showDetailModal"
       :category-options="categoryOptions"
       :all-tags="allTags"
+      :all-bookmarks="bookmarks"
       @close="showDetailModal = false"
       @save="handleSaveBookmark"
       @delete="handleDeleteBookmark"
@@ -203,6 +204,7 @@ import { useLinkHealth } from '../composables/useLinkHealth'
 import { buildCategoryTree } from '../utils/categoryTree'
 import { buildCategoryBookmarkCounts } from '../utils/categoryCounts'
 import { buildTagStats, countBookmarksWithTags, buildTagGroups, buildCategoryGroups, toggleTagSelection, pruneMissingTags } from '../utils/tagBrowse.js'
+import { applyMove } from '../utils/bookmarkOrder.js'
 
 const { categories, bookmarks, fetchData, searchTags, updateBookmark, addBookmark, deleteBookmark, addCategory, updateCategory, allTags, getEmptyCategories, cleanupEmptyCategories, reorderItems, dataSource, refreshState } = useBookmarks()
 const { isAuthenticated, logout } = useAuth()
@@ -665,36 +667,49 @@ const handleSaveBookmark = async (bookmark, formData) => {
   }
 
   const originalBookmark = { ...bookmark }
+  // 快照整组：位置变化会波及同分类的其它书签，只回滚单条会留下错位的兄弟
+  const originalList = bookmarks.value
 
   const originalCategoryId = normalizeCategoryId(originalBookmark.category_id)
   const nextCategoryId = normalizeCategoryId(formData.category_id)
+  const categoryChanged = originalCategoryId !== nextCategoryId
+  const hasPosition = formData.position !== undefined
+
   let doneMessage = '已同步'
-  if (originalCategoryId !== nextCategoryId) {
+  if (categoryChanged) {
     const targetName = nextCategoryId == null
       ? null
       : categoryOptions.value.find(c => c.id === nextCategoryId)?.displayName
     doneMessage = targetName ? `已同步 · 已移动到「${targetName}」` : '已同步 · 已移到未分类'
+  } else if (hasPosition) {
+    doneMessage = `已同步 · 已移到第 ${formData.position + 1} 位`
   }
 
   const toastId = toastLoading('正在保存到云端…', '编辑书签')
 
   try {
-    bookmarks.value = bookmarks.value.map(b => {
-      if (b.id === bookmark.id) {
-        return { ...b, ...formData }
-      }
-      return b
-    })
+    // 乐观更新：先把字段写进去，再按位置规则整组重排（同分类内调整、或跨分类并重排旧分类）
+    const nextList = bookmarks.value.map(b =>
+      b.id === bookmark.id ? { ...b, ...formData } : b
+    )
+    bookmarks.value = hasPosition
+      ? applyMove(
+          nextList,
+          bookmark.id,
+          categoryChanged ? nextCategoryId : originalCategoryId,
+          formData.position
+        )
+      : nextList
 
+    // position 必须随请求发出去：真正的整组重排在服务端做，前端 applyMove 只是即时反馈。
+    // updateBookmark 成功后会再用 {...b, ...data} 覆盖本地这一条，但它只改单条 position，
+    // 兄弟已由上面的 applyMove 排好，最终仍以随后的后台 fetchData 为准。
     const result = await updateBookmark(bookmark.id, formData, {
       onPhase: createSyncPhaseHandler(toastId, doneMessage)
     })
 
     if (!result.success) {
-      bookmarks.value = bookmarks.value.map(b => {
-        if (b.id === originalBookmark.id) return originalBookmark
-        return b
-      })
+      bookmarks.value = originalList
       if (toastId != null) {
         toastUpdate(toastId, { type: 'error', message: result.error || '保存失败', duration: 4000 })
       } else if (result.error) {
@@ -705,10 +720,7 @@ const handleSaveBookmark = async (bookmark, formData) => {
 
     showDetailModal.value = false
   } catch (error) {
-    bookmarks.value = bookmarks.value.map(b => {
-      if (b.id === originalBookmark.id) return originalBookmark
-      return b
-    })
+    bookmarks.value = originalList
     if (toastId != null) {
       toastUpdate(toastId, { type: 'error', message: '保存失败，请重试', duration: 4000 })
     } else {
