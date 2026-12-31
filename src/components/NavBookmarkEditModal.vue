@@ -568,7 +568,6 @@ const applyPendingMeta = () => {
 const open = (bookmark, options = {}) => {
   internalBookmark.value = bookmark
   positionDirty.value = false
-  positionInput.value = null
   if (bookmark) {
     form.name = bookmark.name || ''
     form.url = bookmark.url || ''
@@ -603,6 +602,10 @@ const open = (bookmark, options = {}) => {
   tagSuggestionsOpen.value = false
   applyPendingMeta()
   void checkAIAvailability().catch(() => {})
+  // 上面两个 watch 只在「位次基线变化」时写回输入值，重开同一书签时
+  // total / defaultPosition / visible 都没变，watch 不触发，输入框会停在 null（显示空白）。
+  // 表单字段已全部赋值，这里直接算一次兜底。
+  positionInput.value = positionVisible.value ? defaultPosition.value : null
 }
 
 const handleClose = () => {
