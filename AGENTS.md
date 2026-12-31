@@ -539,6 +539,65 @@ NavCard（dragstart/drop）→ NavCardGrid（计算重排 items）→ NavItemVie
 - **不要用占位格 `<div>` 做插入指示**：`auto-fill` 网格插入占位格会触发整行重排 → 拖拽时卡片闪烁 + 松手时落点错位。必须用不影响布局的 `outline`/`inset box-shadow` + drop 时按 `dropInfo` 算终序（commit `1b74ca5`）。
 - **拖拽交互无法自动化验证**：需登录态浏览器会话（登录需用户接管），手动验证把手/指示条/落位行为。
 
+## 书签排序位置编辑（数字输入）
+
+nav 模式下，**编辑书签弹窗**里可以直接输入「第 N 位 / 共 M 位」调整顺序，效果与拖拽一致，但长列表里更好定位（不依赖 HTML5 拖拽）。
+
+### 入口与布局
+
+位置放在 **URL 那一行**，与「URL」并列成一个独立字段格（各有标题，各管各的）：
+
+```
+URL                                        位置
+[ https://... ] [获取] [↗]                第 [ 3 ] / 共 37 位
+```
+
+- `NavBookmarkEditModal.vue` 的 URL 行用 `.detail-section-row` 包裹：`grid-column: 1 / -1` + `grid-template-columns: minmax(0, 1fr) 180px`，URL 拿剩余宽度、位置固定 180px。
+- `≤640px` 时 `.form-grid` 变单列，`.detail-section-row` 也要改成 `grid-template-columns: 1fr`，位置块落到 URL 下方。
+- 只在编辑模式（有 `bookmark.id`）且能算出位次时显示；`total <= 1` 时输入框禁用。
+- 数字框用 `type="number" inputmode="numeric"`，并去掉 WebKit 的上下箭头（窄列里会挤掉数字）。
+
+### 位次口径（分母是「移动之后」的）
+
+| 情况 | 显示 |
+|---|---|
+| 没改分类 | `total` = 当前分类条数（含自己），`index` = 自己当前位次 |
+| 改了分类 | `total` = 目标分类条数 **+ 1**，`index` = `total`（默认末尾） |
+
+例：目标分类原有 6 条，移进去后共 7 条 → 显示 `第 7 / 共 7 位`。**不能显示「共 6 位」**，否则会出现「第 7 / 共 6 位」自相矛盾。目标分类为空时 `第 1 / 共 1 位` 且禁用。
+
+位次必须用**全量** `bookmarks` 算（`allBookmarks` prop），不能用可见列表——标签筛选/搜索态下可见列表不完整会算错。
+
+### 请求与重排
+
+- 保存仍只发 **1 次 PUT** `/api/bookmarks/:id`，请求体带可选 `position`（0-based）。**不要把 position 从前端 payload 里删掉**：真正的整组重排在服务端做，前端 `applyMove` 只是即时反馈（曾把 `delete payload.position` 写进去，导致位置永远不生效）。
+- 同分类内调序只重写该分类；换分类时额外重排旧分类（`0..m-1`），避免留空洞。
+- `position` 判空必须用 `position !== undefined && position !== null`：`0` 是最常见的值，写成 `if (position)` 会把「移到第一位」当成没传。
+- 比较「分类有没有变」前先归一化 id：弹窗没动分类时 `form.category_id` 可能是空串，库里的 `category_id` 是数字，直接 `!==` 会误判成换分类。
+- 后端先 `SELECT` 自身，查不到直接 404（旧实现是「UPDATE 影响 0 行也返回 success」）。
+- 所有写语句放进一个 `env.DB.batch`：字段更新 + 目标分类整组重排 +（换分类时的）旧分类重排，单事务。
+
+### 乐观更新与回滚
+
+`NavItemView.handleSaveBookmark` 快照的是**整组** `originalList`（不是单条）：位置变化会波及同分类其它书签，只回滚单条会留下错位的兄弟。前端重排走 `src/utils/bookmarkOrder.js` 的 `applyMove(list, movingId, targetCategoryId, targetIndex)`，返回新数组。
+
+### 相关文件
+
+| 文件 | 作用 |
+|------|------|
+| `functions/api/_positions.js` | `nextPositionAfter`（新建取 MAX+1）、`planReorder`（整组重排计划，越界夹取） |
+| `functions/api/bookmarks/[id].js` | PUT 的 position 语义、归一化分类 id、先读自身 404、batch 事务 |
+| `src/utils/bookmarkOrder.js` | `applyMove` 前端重排纯函数（跨分类时同时重写旧分类） |
+| `src/components/NavBookmarkEditModal.vue` | 位置字段格、位次计算（跟随 `form.category_id`）、提交时带上 position |
+| `src/views/NavItemView.vue` | 传 `allBookmarks`、整组快照、乐观重排、失败回滚、toast 文案 |
+| `tests/bookmark-position-edit.test.js` | planReorder + PUT 集成测试（替身含 `batch` 事务） |
+| `tests/bookmark-order.test.js` | applyMove 单测 |
+| `docs/superpowers/specs/2026-12-31-bookmark-position-edit-design.md` | 设计稿与实施约束（§0 必读） |
+
+```bash
+npm run test:position   # 含 position-edit 与 bookmark-order
+```
+
 ## 导航站菜单拖拽排序
 
 nav 模式下支持在**同一父级内**拖拽菜单项调整顺序，覆盖根菜单、下拉第一层及更深的每一级。复用后端 `POST /api/reorder`（`useBookmarks.reorderItems('categories', items)`），**只写 `position`，不写 `parent_id`**。
