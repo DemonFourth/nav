@@ -1,8 +1,67 @@
 # 书签编辑弹窗内直接输入排序位置（设计稿）
 
 - 日期：2026-12-31
-- 状态：待实施（供新会话按此执行）
+- 状态：评审通过，已补约束，待实施（供新会话按此执行）
 - 相关既有改动：`14d95f0`（排序加 id 兜底）、`12b5fba` / `cd6fd9f`（position=0 bug 修复 + 007/008 归一化迁移）
+- 评审记录：2026-12-31 复核代码依据全部成立；新增 §0「实施前必须遵守的约束」（0.1 判空用 `!== undefined`、0.2 比较分类 id 前先归一化、0.3 先读自身否则 404、0.4 测试替身补 `batch`），实施时不得省略
+
+## 0. 实施前必须遵守的约束（评审补充）
+
+> 背景：`12b5fba` 只修了**新建路径**的 position 计算（`(maxPosition || -1) + 1` → `nextPositionAfter`），
+> 并配 007/008 把存量数据归一化成 `0..n-1`；`14d95f0` 给排序 SQL 加了 id 兜底。
+> 这三条修的是「库里已有数据是否干净」。本次编辑弹窗的 PUT 是一条**全新的写入路径**，
+> 下面几处是同一个病根在新路径上复现的高发点，必须在代码里显式处理。
+
+### 0.1 `position` 必须用 `!== undefined` 判「传没传」，不能用真假值
+
+`position = 0` 是最常见的值（排在第一位）。写成 `if (position)` 或 `position || ...` 会把 `0` 当成「没传」，
+退化成「分类不变则不动」，**直接打掉成功判据第一条**（输入 1 保存后到第一位）。
+
+```js
+const positionProvided = position !== undefined && position !== null   // null 视同未传
+```
+
+校验也只在 `positionProvided` 时做：`Number.isInteger(position)` 否则 400 `position 必须是整数`。
+前端永远传整数；手调传 `null` 按「未传」处理，不返回 400。
+
+### 0.2 判断「分类变没变」前必须先归一化 id
+
+- 前端：`NavBookmarkEditModal.open()`（`:466`）把 `form.category_id` 赋成 `bookmark.category_id || ''`，
+  没动分类下拉时是**空串**，动了是数字；`selectCategory`（`:599`）直接写 `cat.id`。
+  所以「没改分类」时 `formData.category_id` 可能是 `''` 或字符串 `"174"`，而库里的 `existing.category_id` 是数字 `174`——
+  直接 `!==` 会误判成「换了分类」，把书签当换类处理（追加末尾 / 重排旧分类）。
+- 后端：`body.category_id` 可能缺省，也可能与 `existing.category_id` 类型不一致。
+
+做法：前端先用 `NavItemView.vue:621` 已有 `normalizeCategoryId` 把两边都归成「数字或 null」再比较；
+后端同样归一化后再比较（`Number(...)`，空值统一成 `null`）。未分类 = `null`。
+
+### 0.3 必须「先读自身」，不存在直接 404
+
+现状 `bookmarks/[id].js` 是「先 UPDATE，影响 0 行也返回 success」。本次要「先读自身拿
+`existing.category_id` 决定目标分类」，所以读这一步必须**早于任何写**：
+
+1. `SELECT id, category_id, position FROM bookmarks WHERE id = ?`
+2. 查不到 → 直接 `404`（不要继续往下算出「旧分类」和「兄弟列表」）
+
+### 0.4 测试替身要补 `batch`
+
+`tests/bookmark-position.test.js:38` 的 `createD1` 只实现了 `prepare`，没有 `batch`。
+本次实现改成 `env.DB.batch(statements)` 后，新测试若「沿用」这个替身会直接 `TypeError`。
+新测试的替身必须补：
+
+```js
+batch: async (statements) => {
+  db.exec('BEGIN')
+  try {
+    const results = []
+    for (const s of statements) results.push(await s.run())
+    db.exec('COMMIT')
+    return results
+  } catch (e) { db.exec('ROLLBACK'); throw e }
+}
+```
+
+（用内存 SQLite 逐条执行，模拟事务；只要有一条失败就 `ROLLBACK`。）
 
 ## 1. 背景与目标
 
@@ -68,9 +127,10 @@
 
 语义：
 
-- **不传 `position`**：不改变相对顺序（与现在行为一致）；但若 `category_id` 变了，追加到目标分类末尾（修既有隐患）。
+- **不传 `position`**（`undefined` 或 `null`，见 §0.1）：不改变相对顺序（与现在行为一致）；但若 `category_id` 变了，追加到目标分类末尾（修既有隐患）。
 - **传了 `position`**：该书签最终位于目标分类的第 `position` 位（0-based），越界一律夹到 `[0, n]`（`n` = 目标分类除自己以外的条数）。
 - `category_id` 与 `position` 同时变：以「新分类里的第 position 位」为准。
+- 「`category_id` 变了」的判断必须先归一化（§0.2），否则 `""` vs `174` 会被误判成换类。
 
 响应（新增两个便于前端同步的字段，向后兼容）：
 
@@ -78,16 +138,16 @@
 { "success": true, "category_id": 174, "position": 3 }
 ```
 
-校验：`position` 必须是整数（`Number.isInteger`），否则 400 `position 必须是整数`。
+校验：仅当 `position !== undefined && position !== null` 时要求 `Number.isInteger`，否则 400 `position 必须是整数`；`null` / 缺省视为「未传」。
 
 ### 5.2 服务端算法
 
-1. 读取自身：`SELECT id, category_id, position FROM bookmarks WHERE id = ?`，不存在 → 404。
-2. 确定目标分类 `targetCategoryId = body.category_id ?? existing.category_id`。
+1. 读取自身：`SELECT id, category_id, position FROM bookmarks WHERE id = ?`，不存在 → 404（**读必须在任何写之前**，见 §0.3）。
+2. 确定目标分类 `targetCategoryId = body.category_id ?? existing.category_id`（两边先归一化，见 §0.2）。
 3. 执行字段 UPDATE（沿用现有语句，**不加 position**）。
 4. 取目标分类兄弟（排除自己）：`SELECT id FROM bookmarks WHERE category_id = ? AND id != ? ORDER BY position, id`。
 5. 计算插入下标：
-   - 传了 `position`：`idx = clamp(position, 0, siblings.length)`；
+   - 传了 `position`（`!== undefined && !== null`，见 §0.1）：`idx = clamp(position, 0, siblings.length)`；
    - 未传、分类未变：`idx` = 自己在原排序中的位置（相对顺序不变）；
    - 未传、分类变了：`idx = siblings.length`（追加末尾）。
 6. 用纯函数生成整组新顺序：`planReorder(siblings, idx)` → `[{ id, position: 0..n }]`（含自己），目标分类整组重写。
@@ -138,7 +198,7 @@ const orderInfo = computed(() => {
 - 输入变化即 clamp 到 `1..total`（失焦时回写显示值）。
 - 不加「置顶/置底」按钮（保持最小；如后续需要再补）。
 
-**提交**：`handleSave` 只在用户改过该值时才带 `position`（`index - 1`），否则不传（后端「不传就不动」）。
+**提交**：`handleSave` 只在用户改过该值时才带 `position`（`index - 1`），否则不传（后端「不传就不动」）。`index` 用 1-based 输入值，提交前先 clamp 到 `1..total`。注意：**分类也变了时，即使没改过位置数字，也要带 `position`**（用新分类的末尾 `total - 1` 或让前端把新分类的位次算出来），否则后端按「未传 + 分类变了 → 追加末尾」虽一致，但前端无法预知旧兄弟列表；建议统一走「分类变化 = 显式传新分类的目标下标」，减少后端歧义。
 
 **本地乐观更新 + 回滚**：`handleSaveBookmark` 现在只快照单条。改为：保存前快照涉及的整组（当前分类 + 目标分类）的 `id → position`，本地按同一规则重排 `bookmarks.value`（把该项移到目标下标，其余顺移并重写 0..n-1）；失败时按整组快照回滚。前端重排写成 `src/utils/bookmarkOrder.js` 的纯函数，便于 Node 单测：
 
@@ -146,7 +206,15 @@ const orderInfo = computed(() => {
 export function applyMove(list, movingId, targetCategoryId, targetIndex) → 新数组
 ```
 
-**Toast**：完成文案在现有 `已同步` 基础上追加 ` · 已移到第 N 位`（与「已移动到『X』」并列时，分类变化优先显示分类文案）。
+约定（实现时写死）：`list` 是全量 `bookmarks`；只重写目标分类、以及跨类时的旧分类的 `position`；被移动项除 `position` 外的字段不动；`targetIndex` 是 0-based 且已 clamp 到 `0..siblings.length`；返回新数组（Vue 里不可变替换）。
+
+**与 `updateBookmark` 的链路约定**（容易做两遍）：`useBookmarks.updateBookmark`（`:458`）成功后还会用传入的 `data` 再 `{...b, ...data}` 覆盖一次。所以约定：
+- 重排的 position 由 `NavItemView` 在乐观更新时一次性写好；
+- 传给 `updateBookmark` 的 `data` **不带 `position`**（或者由 `updateBookmark` 成功后不覆盖 position），
+  避免「单条被 data 改、兄弟停留在旧值」的中间态；
+- 后台 `fetchData({ forceRefresh: true, silent: true })` 回来后以服务端为准。
+
+**Toast**：完成文案在现有 `已同步` 基础上追加 ` · 已移到第 N 位`；分类变化时**只显示** `已同步 · 已移动到「X」`（不叠加位次，避免两个「移到」歧义）。
 
 ### 5.5 与缓存/同步的关系
 
@@ -169,7 +237,7 @@ export function applyMove(list, movingId, targetCategoryId, targetIndex) → 新
 
 ## 7. 测试计划
 
-新增 `tests/bookmark-position-edit.test.js`（`node --test`，沿用 `tests/bookmark-position.test.js` 的 D1 内存替身）：
+新增 `tests/bookmark-position-edit.test.js`（`node --test`，沿用 `tests/bookmark-position.test.js` 的 D1 内存替身，**但必须先补 `batch`（见 §0.4），否则实现改 batch 后会 `TypeError`**）：
 
 1. `planReorder` 纯函数：首/中/尾插入、单元素、insertIndex 越界夹取。
 2. PUT `position=0`：移到最前，其余顺移，整组 `0..n-1` 无并列。
@@ -179,6 +247,9 @@ export function applyMove(list, movingId, targetCategoryId, targetIndex) → 新
 6. PUT 改分类带 position：落在新分类指定位置。
 7. PUT `position=1.5`：400。
 8. 其余字段（name/url/tags/notes/is_private）随本次保存正常写入，不受重排影响。
+9. PUT 不存在的 id：404（§0.3）。
+10. PUT `position: null`：按「未传」处理，顺序不变（§0.1 约定）。
+11. PUT 未传 position 但 `category_id` 与自身相同（含 `""`/字符串形式，§0.2）：不得误判为换类重排。
 
 前端纯函数 `applyMove` 单测并入同一文件或 `tests/bookmark-order.test.js`，并挂到 `npm run test:position`。
 
@@ -197,9 +268,9 @@ export function applyMove(list, movingId, targetCategoryId, targetIndex) → 新
 ## 9. 实施顺序（每步可独立验证）
 
 1. `functions/api/_positions.js` 增加 `planReorder` + 单测（TDD）。
-2. `functions/api/bookmarks/[id].js` 接入 position 语义与 batch 重排 + 集成测试。
+2. `functions/api/bookmarks/[id].js` 接入 position 语义与 batch 重排 + 集成测试（**按 §0.1/§0.2/§0.3/§0.4 实现**）。
 3. `src/utils/bookmarkOrder.js` 增加 `applyMove` + 单测。
 4. `NavBookmarkEditModal.vue` 加「排序」输入 + `orderInfo` prop。
-5. `NavItemView.vue` 计算 `orderInfo`、快照整组、乐观重排、失败回滚、toast 文案。
+5. `NavItemView.vue` 计算 `orderInfo`、快照整组、乐观重排、失败回滚、toast 文案（**按 §0.2 归一化 id；按 §5.4 链路约定不重复写 position**）。
 6. 跑全部相关测试与 `npm run build`，浏览器手动验证。
 7. AGENTS.md 补一节「书签排序位置编辑」说明；一个 commit 一件事，不 push。
